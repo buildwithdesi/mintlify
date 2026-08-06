@@ -1,5 +1,5 @@
 ---
-title: "Integrate Vibe Audit into CI/CD and Pre-commit Hooks"
+title: "CI/CD & Pre-commit Integration for Vibe Audit Security Scans"
 sidebarTitle: "CI Integration"
 description: "Run Vibe Audit automatically on every push with GitHub Actions, block commits with a pre-commit hook, or add it as an npm script for your whole team."
 ---
@@ -9,11 +9,6 @@ Running Vibe Audit locally is a great start, but the real safety net is catching
 ## GitHub Actions
 
 Add Vibe Audit to your GitHub Actions workflow to scan every push and pull request. The `--strict` flag causes the job to fail on warnings as well as criticals, giving you a strong gate for your default branch.
-
-```yaml
-- name: Security Audit
-  run: npx @jackdog668/vibeaudit --format json --strict
-```
 
 Here is a complete, copy-paste workflow file:
 
@@ -38,22 +33,31 @@ Add this file to `.github/workflows/security.yml` in your repo and it runs autom
 
 ## Pre-commit hook (Husky)
 
-Block commits that introduce new security findings before they ever reach your remote. Install [Husky](https://typicode.github.io/husky/) (`npm install --save-dev husky && npx husky init`) and add the audit command to your pre-commit hook:
+Block commits that introduce new security findings before they ever reach your remote. Install [Husky](https://typicode.github.io/husky/) and add the audit command to your pre-commit hook:
 
-```bash .husky/pre-commit
-npx @jackdog668/vibeaudit --strict
-```
+<Steps>
+  <Step title="Install Husky">
+    ```bash
+    npm install --save-dev husky && npx husky init
+    ```
+  </Step>
+  <Step title="Add the pre-commit hook">
+    ```bash .husky/pre-commit
+    npx @jackdog668/vibeaudit --strict
+    ```
+  </Step>
+</Steps>
 
-With this hook in place, a commit that introduces a critical or a warning (with `--strict`) will be blocked immediately with a full finding report, giving the developer a chance to fix it before pushing.
+With this hook in place, a commit that introduces a critical — or a warning when running with `--strict` — is blocked immediately with a full finding report, giving the developer a chance to fix it before pushing.
 
 ## npm script
 
-Add Vibe Audit as an `npm` script so anyone on your team can run a security scan with a single, memorable command:
+Add Vibe Audit as an `npm` script so anyone on your team can run a security scan with a single, memorable command. This works whether you use `npx` on demand or have installed the package as a dev dependency.
 
 ```json package.json
 {
   "scripts": {
-    "security": "vibeaudit --strict"
+    "security": "npx @jackdog668/vibeaudit --strict"
   }
 }
 ```
@@ -64,6 +68,10 @@ Then run it with:
 npm run security
 ```
 
+<Tip>
+  If you install Vibe Audit globally (`npm install -g @jackdog668/vibeaudit`) or as a dev dependency (`npm install --save-dev @jackdog668/vibeaudit`), you can shorten the script to just `vibeaudit --strict` — the `npx` prefix isn't needed when the binary is already on your PATH.
+</Tip>
+
 This works especially well in onboarding documentation — new team members can run `npm run security` without needing to know the full CLI syntax.
 
 ## Exit codes for CI
@@ -72,10 +80,10 @@ Vibe Audit uses standard exit codes that CI platforms interpret automatically:
 
 | Exit code | Meaning |
 |-----------|---------|
-| `0` | Clean scan — no criticals found, no warnings (if `--strict` is not set) |
+| `0` | Clean scan — no criticals found, no warnings (or `--strict` not set) |
 | `1` | Critical findings found, **or** warnings found with `--strict` enabled |
 
-Any CI system that treats a non-zero exit code as a failure (GitHub Actions, CircleCI, GitLab CI, Jenkins) will automatically fail the job when Vibe Audit finds issues.
+Any CI system that treats a non-zero exit code as a failure — GitHub Actions, CircleCI, GitLab CI, Jenkins — will automatically fail the job when Vibe Audit finds issues.
 
 ## Skip dependency scanning
 
@@ -84,10 +92,6 @@ Vibe Audit runs `npm audit` as part of its software composition analysis (SCA) s
 ```bash
 npx @jackdog668/vibeaudit --strict --skip-sca
 ```
-
-<Warning>
-  Always use `--strict` in CI to fail on warnings as well as criticals — this is the recommended setting for production pipelines. Warnings like missing rate limiting or insecure cookies are real risks that compound over time if left unaddressed.
-</Warning>
 
 ## JSON output for custom pipelines
 
@@ -98,3 +102,7 @@ npx @jackdog668/vibeaudit --format json > findings.json
 ```
 
 You can then parse `findings.json` in a subsequent step — filter by severity, count criticals, post a summary comment to a pull request, or ship the data to an external security platform. Each finding object includes `ruleId`, `severity`, `message`, `file`, `line`, `cweId`, `cvssScore`, and `owaspCategory` fields for full programmatic access.
+
+<Warning>
+  Always use `--strict` in CI to fail on warnings as well as criticals — this is the recommended setting for production pipelines. Warnings like missing rate limiting or insecure cookies are real risks that compound over time if left unaddressed.
+</Warning>

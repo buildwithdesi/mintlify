@@ -1,10 +1,10 @@
 ---
-title: "Vibe Audit Programmatic API: Use in Node.js Projects"
-sidebarTitle: "Overview"
-description: "Vibe Audit exposes a programmatic Node.js API for running security scans from your own code. Import the audit() function and integrate it into any Node.js script or tool."
+title: "Vibe Audit Programmatic API: Node.js & CI Integration"
+sidebarTitle: "API Overview"
+description: "Run Vibe Audit security scans from Node.js code. Get structured findings with CWE IDs, CVSS scores, and file locations — no stdout parsing required."
 ---
 
-Beyond the CLI, Vibe Audit exports a programmatic `audit()` function you can call from Node.js scripts, custom tooling, or CI orchestration code. It returns the same findings the CLI produces, as structured objects — so you can filter, transform, and act on them programmatically without parsing terminal output or JSON from stdout. Every finding carries the same CWE ID, CVSS score, severity, and file location you see in the CLI.
+Beyond the CLI, Vibe Audit exports a programmatic `audit()` function you can call from Node.js scripts, custom tooling, or CI orchestration code. It returns the same findings the CLI produces as structured objects, so you can filter, transform, and act on them directly — no parsing terminal output or JSON from stdout. Every security finding carries a CWE ID, CVSS v3.1 score, OWASP category, and exact file location.
 
 ## Installation
 
@@ -16,7 +16,7 @@ npm install @jackdog668/vibeaudit
 
 ## Basic usage
 
-Call `audit()` with a path to the project root and an options object. It returns a Promise that resolves to `{ findings, exitCode }`:
+Call `audit()` with a path to the project root and an options object. It returns a `Promise` that resolves to `{ findings, exitCode }`:
 
 ```js
 import { audit } from '@jackdog668/vibeaudit';
@@ -40,6 +40,7 @@ const warnings  = findings.filter(f => f.severity === 'warning');
 for (const finding of criticals) {
   console.log(`[${finding.ruleId}] ${finding.message} — ${finding.file}:${finding.line}`);
   console.log(`CWE: ${finding.cweId}, CVSS: ${finding.cvssScore}`);
+  console.log(`Fix: ${finding.fix}`);
 }
 ```
 
@@ -55,6 +56,48 @@ for (const [file, fileFindings] of byFile) {
 }
 ```
 
+## Real-world use case: custom security dashboard
+
+A common pattern is to run `audit()` on every pull request and post a structured summary to a dashboard or code review tool. Here's a complete example that audits a monorepo workspace, groups findings by OWASP category, and writes a JSON report for downstream consumption:
+
+```js monorepo-security-scan.js
+import { audit } from '@jackdog668/vibeaudit';
+import { writeFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
+
+const workspaces = ['apps/api', 'apps/web', 'packages/auth'];
+
+const allFindings = [];
+
+for (const workspace of workspaces) {
+  const projectRoot = resolve(workspace);
+  const { findings } = await audit(projectRoot, {
+    strict: true,
+    skipSca: false,
+    format: 'json',
+  });
+  // Tag each finding with its workspace for the dashboard
+  allFindings.push(...findings.map(f => ({ ...f, workspace })));
+}
+
+// Group security findings by OWASP category for the dashboard
+const securityFindings = allFindings.filter(f => f.owaspCategory);
+const byOwasp = Map.groupBy(securityFindings, f => f.owaspCategory);
+
+const report = {
+  generatedAt: new Date().toISOString(),
+  totalFindings: allFindings.length,
+  criticals: allFindings.filter(f => f.severity === 'critical').length,
+  byOwasp: Object.fromEntries(
+    [...byOwasp.entries()].map(([cat, findings]) => [cat, findings.length])
+  ),
+  findings: allFindings,
+};
+
+await writeFile('security-report.json', JSON.stringify(report, null, 2));
+console.log(`Report written. ${report.criticals} critical findings across ${workspaces.length} workspaces.`);
+```
+
 ## Requirements
 
 - **Node.js >= 18.19.0** — the package uses `performance.now()` and other modern Node APIs.
@@ -66,5 +109,5 @@ const { audit } = await import('@jackdog668/vibeaudit');
 ```
 
 <Note>
-  The programmatic API runs in the same Node.js process as your code. It does not spawn a child process or make network calls (unless you pass a GitHub repo as the target — in that case, it fetches file contents via the GitHub API using your `GITHUB_TOKEN` environment variable).
+  The programmatic API runs in the same Node.js process as your code. It does not spawn a child process or make network calls unless you pass a GitHub repo string as the target — in that case, it fetches file contents via the GitHub API using your `GITHUB_TOKEN` environment variable.
 </Note>

@@ -1,10 +1,10 @@
 ---
 title: "Scan Any GitHub Repo with Vibe Audit — No Clone Needed"
 sidebarTitle: "GitHub Scanning"
-description: "Vibe Audit scans public GitHub repositories via the GitHub API — no git clone required. Pass an owner/repo slug or a full GitHub URL as the target."
+description: "Audit any public GitHub repo instantly — no clone, no disk space. Pass an owner/repo slug or full URL and get a complete security report in seconds."
 ---
 
-Pass a GitHub repository as the target and Vibe Audit fetches and scans it using the GitHub API — no cloning, no local disk space, and no authentication needed for public repos. The full report is generated in memory exactly as it would be for a local scan.
+Pass a GitHub repository as the target and Vibe Audit fetches and scans it using the GitHub API — no cloning, no local disk space, and no authentication needed for public repos. You get the exact same report you'd get from a local scan, straight from your terminal.
 
 ## Usage
 
@@ -21,11 +21,11 @@ npx @jackdog668/vibeaudit https://github.com/owner/repo
 ## How it works
 
 <Steps>
-  <Step title="Fetch the file tree">
-    Vibe Audit calls the GitHub Git Trees API to get a complete recursive file listing in a single request — no directory-by-directory traversal needed.
+  <Step title="Retrieve the file listing">
+    Vibe Audit fetches the complete file tree for the repository in a single API call — no iterative directory traversal needed.
   </Step>
-  <Step title="Download files in memory">
-    Each scannable file is fetched individually via the raw content endpoint and processed in memory. Files larger than 2 MB are skipped automatically.
+  <Step title="Scan files in memory">
+    Each scannable file is fetched and analyzed in memory. No files are written to disk. Very large files are skipped automatically to keep scans fast.
   </Step>
   <Step title="Apply the repo's own config">
     If the repo contains a `.vibe-audit.json`, Vibe Audit fetches and applies it — respecting the project's own `ignore`, `exclude`, and `disableForPaths` settings just as a local scan would.
@@ -38,7 +38,7 @@ npx @jackdog668/vibeaudit https://github.com/owner/repo
 ## Remote config
 
 <Note>
-  When scanning a remote repo, Vibe Audit fetches and applies the repo's own `.vibe-audit.json` automatically. You'll see a message in the output when a remote config is applied.
+  When scanning a remote repo, Vibe Audit automatically fetches and applies the repo's own `.vibe-audit.json` if one exists. You'll see a message in the output when a remote config is applied.
 </Note>
 
 ## Rate limits
@@ -96,5 +96,5 @@ npx @jackdog668/vibeaudit ./repo --deep
 </Warning>
 
 <Tip>
-  Remote scanning is ideal for auditing open-source dependencies, reviewing a PR branch before merging, or running a quick audit on any public repo without leaving your terminal.
+  Remote scanning is ideal for auditing open-source dependencies, reviewing a contributor's fork before merging, or running a quick security check on any public repo without leaving your terminal.
 </Tip>

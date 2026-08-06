@@ -1,7 +1,7 @@
 ---
-title: "Configure Vibe Audit with .vibe-audit.json"
+title: "Vibe Audit Config File Reference (.vibe-audit.json)"
 sidebarTitle: "Config File"
-description: "Customize Vibe Audit's behavior with a .vibe-audit.json file in your project root. Set ignored paths, enabled rules, output format, and custom auth guards."
+description: "All 8 options for .vibe-audit.json — ignored paths, rule selection, output format, custom auth guards, and per-path rule disabling. Defaults included."
 ---
 
 Drop a `.vibe-audit.json` file in your project root to customize which rules run, which paths to skip, and how output is formatted. Every field is optional — Vibe Audit runs with sensible defaults out of the box, so you only need to add the options you want to change.
@@ -13,6 +13,7 @@ The snippet below shows every available option in one place. Copy it as a starti
 ```json .vibe-audit.json
 {
   "ignore": ["legacy/", "vendor/"],
+  "rules": [],
   "exclude": ["predictable-ids"],
   "format": "terminal",
   "strict": false,
@@ -26,41 +27,84 @@ The snippet below shows every available option in one place. Copy it as a starti
 
 <ParamField body="ignore" type="string[]" default="[]">
   Extra directories or file paths to skip during scanning. Entries are matched as substrings against every file path, so `"legacy/"` skips anything under a `legacy/` folder at any depth.
+
+  **When to use it:** You have generated code, vendored libraries, or historical directories that would produce noise you don't want to act on.
+
+  ```json
+  { "ignore": ["legacy/", "vendor/", "generated/"] }
+  ```
 </ParamField>
 
 <ParamField body="rules" type="string[]" default="[]">
   Run only these rule IDs. When the array is empty (the default), all rules run. Use this to scope a focused audit — for example, `["missing-auth", "sql-injection"]` runs only those two checks.
+
+  **When to use it:** You want a quick targeted scan during development without running all 102 rules on every save.
+
+  ```json
+  { "rules": ["missing-auth", "exposed-secrets", "sql-injection"] }
+  ```
 </ParamField>
 
 <ParamField body="exclude" type="string[]" default="[]">
   Rule IDs to never run. These rules are skipped entirely, regardless of whether they appear in `rules`. Useful for turning off rules that consistently produce noise in your specific codebase.
+
+  **When to use it:** A rule fires on a pattern that's always intentional in your project — for example, `predictable-ids` on an app that uses human-readable slugs by design.
+
+  ```json
+  { "exclude": ["predictable-ids", "hardcoded-ip"] }
+  ```
 </ParamField>
 
 <ParamField body="format" type="string" default='"terminal"'>
-  Output format for the report. Accepted values:
+  Default output format for the report when no `--format` flag is passed on the command line. Accepted values:
 
   | Value | Best for |
   | --- | --- |
   | `terminal` | Quick local checks — colored severity bar, CVSS scores, security grade |
   | `json` | CI pipelines and automation |
   | `markdown` | Dropping into a doc or PR with copy-paste fix prompts |
-  | `html` | Sharing — interactive self-contained report with charts and dark mode |
+
+  **When to use it:** Set `"format": "json"` in a project that's always run from CI so you don't have to remember to pass `--format json` every time.
+
+  <Note>
+    The `html` format is only available as a CLI flag (`--format html`) and cannot be set in `.vibe-audit.json`. Use `npx @jackdog668/vibeaudit --format html > report.html` to generate an interactive HTML report.
+  </Note>
 </ParamField>
 
 <ParamField body="strict" type="boolean" default="false">
   When `true`, Vibe Audit exits with code `1` on warnings (`WARN`) as well as criticals (`CRIT`). Set this in CI to enforce a zero-warning policy.
+
+  **When to use it:** Add `"strict": true` to your config to make CI fail on any finding — warnings included — so nothing slips through during a merge.
+
+  ```json
+  { "strict": true }
+  ```
 </ParamField>
 
 <ParamField body="customEscapers" type="string[]" default="[]">
-  Function names that sanitize HTML in your project. When Vibe Audit sees `innerHTML` or `dangerouslySetInnerHTML` wrapped in one of these functions, it treats the output as safe and suppresses the XSS finding. For example: `["myEscapeHtml", "sanitizeContent"]`.
+  Function names that sanitize HTML in your project. When Vibe Audit sees `innerHTML` or `dangerouslySetInnerHTML` wrapped in one of these functions, it treats the output as safe and suppresses the XSS finding.
+
+  **When to use it:** Your project has a shared `sanitize()` or `escapeHtml()` utility that Vibe Audit doesn't know about, causing false positives on every `innerHTML` call that uses it.
+
+  ```json
+  { "customEscapers": ["myEscapeHtml", "sanitizeContent", "purify"] }
+  ```
 </ParamField>
 
 <ParamField body="customAuthGuards" type="string[]" default="[]">
   Function names that satisfy authentication checks in your codebase. Add your custom middleware or helper names here to prevent false positives on the `missing-auth` rule. See [Using custom auth guards](#using-custom-auth-guards) below.
+
+  **When to use it:** Your project uses a custom `requireLogin()` or `assertAuthenticated()` wrapper and Vibe Audit keeps flagging your protected routes as missing auth.
+
+  ```json
+  { "customAuthGuards": ["requireLogin", "assertAuthenticated", "withAuth"] }
+  ```
 </ParamField>
 
 <ParamField body="disableForPaths" type="object" default="{}">
   Per-rule path patterns to disable. The key is a rule ID; the value is an array of path substrings. Any file whose path contains one of those substrings is skipped for that rule.
+
+  **When to use it:** You have a `public/` directory with intentionally unauthenticated endpoints, or a `reports/` folder with fixture data that contains strings that look like secrets.
 
   ```json
   {
@@ -96,12 +140,12 @@ Patterns in `disableForPaths` are plain **substring** matches against the file's
 This disables the `missing-auth` rule for every file under any `public/` directory — for example, `app/public/health.js` or `src/public/status.ts`.
 
 <Note>
-  Leading `^` and trailing `$` anchors are stripped for compatibility, but patterns are never compiled as regexes — this prevents ReDoS attacks from hostile repos. A pattern like `"^public/"` works identically to `"public/"`.
+  Leading `^` and trailing `$` anchors are stripped automatically for compatibility, but patterns are never compiled as regexes — this prevents potential denial-of-service from hostile configs. A pattern like `"^public/"` works identically to `"public/"`.
 </Note>
 
 ## Using custom auth guards
 
-Vibe Audit recognizes a broad set of common auth-library functions (`requireAuth`, `getSession`, `verifyToken`, and many more). If your project uses a custom authentication function that isn't in that list, Vibe Audit may flag your protected routes as missing authentication.
+Vibe Audit recognizes a broad set of common auth-library functions (`requireAuth`, `getSession`, and many more). If your project uses a custom authentication function that isn't in that list, Vibe Audit may flag your protected routes as missing authentication.
 
 Add your custom guard names to `customAuthGuards` to teach Vibe Audit about them and eliminate those false positives:
 

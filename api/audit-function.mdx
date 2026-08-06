@@ -1,10 +1,10 @@
 ---
-title: "audit() Function Reference: Options and Return Value"
+title: "audit() Function Reference: Parameters and Return Value"
 sidebarTitle: "audit()"
-description: "Full reference for the Vibe Audit audit() function. Documents the targetDir argument, all cliOptions fields, the findings array structure, and the exitCode return value."
+description: "Complete reference for the audit() function: targetDir, all cliOptions fields, the Finding object schema, and the exitCode return value."
 ---
 
-The `audit()` function is the single named export of `@jackdog668/vibeaudit`. It takes a target directory (or GitHub repo path) and an options object, runs all 102 rules against the project, and returns a findings array paired with an exit code. The same function powers the CLI — there is no separate internal API.
+The `audit()` function is the single named export of `@jackdog668/vibeaudit`. It accepts a target directory (or a GitHub repo string) and an options object, runs all security, accessibility, and performance rules against the project, and returns a structured findings array paired with a CI-ready exit code. The same function powers the CLI — there is no separate internal API.
 
 ## Signature
 
@@ -18,48 +18,54 @@ audit(targetDir: string, cliOptions?: AuditOptions): Promise<AuditResult>
   Absolute path to the project root on disk. Also accepts a GitHub repository as `"owner/repo"` or a full GitHub URL (`"https://github.com/owner/repo"`). When a GitHub target is provided, Vibe Audit fetches file contents via the GitHub API — set a `GITHUB_TOKEN` environment variable to avoid rate limiting.
 </ParamField>
 
-<ParamField path="cliOptions.format" type="string">
-  Controls what Vibe Audit prints to **stdout**. Does not affect the structure of the `findings` array returned to your code.
+<ParamField path="cliOptions" type="object">
+  An optional options object. All fields are optional and override the equivalent settings from a `.vibe-audit.json` config file when both are present.
 
-  Accepted values: `"terminal"` · `"json"` · `"markdown"` · `"html"`
+  <Expandable title="cliOptions fields">
+    <ParamField path="cliOptions.format" type="string">
+      Controls what Vibe Audit prints to **stdout**. Does not affect the structure of the `findings` array returned to your code — the findings array is always the same structured objects regardless of this setting.
 
-  Default: `"terminal"`
-</ParamField>
+      Accepted values: `"terminal"` · `"json"` · `"markdown"` · `"html"`
 
-<ParamField path="cliOptions.rules" type="string[]">
-  An allowlist of rule IDs to run. When provided, only the listed rules execute — all others are skipped. Use `vibeaudit --list-rules` to see every available rule ID.
+      Default: `"terminal"`
+    </ParamField>
 
-  Default: `[]` (all rules run)
-</ParamField>
+    <ParamField path="cliOptions.rules" type="string[]">
+      An allowlist of rule IDs to run. When provided, only the listed rules execute — all others are skipped. Run `vibeaudit --list-rules` to see every available rule ID.
 
-<ParamField path="cliOptions.exclude" type="string[]">
-  A denylist of rule IDs to skip. Rules in this list are not executed. Takes precedence over the `rules` allowlist if a rule ID appears in both.
+      Default: `[]` (all rules run)
+    </ParamField>
 
-  Default: `[]` (no rules excluded)
-</ParamField>
+    <ParamField path="cliOptions.exclude" type="string[]">
+      A denylist of rule IDs to skip. Rules in this list are not executed. Takes precedence over the `rules` allowlist if the same rule ID appears in both.
 
-<ParamField path="cliOptions.strict" type="boolean">
-  When `true`, `exitCode` is `1` if any warning-level findings are present, not just criticals. Use in CI to enforce a zero-warnings policy.
+      Default: `[]` (no rules excluded)
+    </ParamField>
 
-  Default: `false`
-</ParamField>
+    <ParamField path="cliOptions.strict" type="boolean">
+      When `true`, `exitCode` is `1` if any warning-level findings are present, not just criticals. Use in CI to enforce a zero-warnings policy.
 
-<ParamField path="cliOptions.deep" type="boolean">
-  When `true`, also scans git history for committed secrets (`git-history-secrets` rule). Significantly increases scan time on large repos with long histories.
+      Default: `false`
+    </ParamField>
 
-  Default: `false`
-</ParamField>
+    <ParamField path="cliOptions.skipSca" type="boolean">
+      When `true`, skips the software composition analysis (SCA) step — Vibe Audit will not run `npm audit` to check for known-vulnerable dependencies. Useful when you manage dependency scanning separately in your CI pipeline.
 
-<ParamField path="cliOptions.skipSca" type="boolean">
-  When `true`, skips the software composition analysis (SCA) step — Vibe Audit will not run `npm audit` to check for known-vulnerable dependencies. Useful when you manage dependency scanning separately in CI.
+      Default: `false`
+    </ParamField>
 
-  Default: `false`
-</ParamField>
+    <ParamField path="cliOptions.deep" type="boolean">
+      When `true`, also scans git history for committed secrets (`git-history-secrets` rule). Significantly increases scan time on large repositories with long histories.
 
-<ParamField path="cliOptions.config" type="object">
-  A pre-resolved `VibeAuditConfig` object. When provided, Vibe Audit skips loading `.vibe-audit.json` from disk and uses this object directly. Useful in tests or when you construct config programmatically.
+      Default: `false`
+    </ParamField>
 
-  Pass `undefined` (or omit the field) to let Vibe Audit load config from `.vibe-audit.json` in `targetDir` as normal.
+    <ParamField path="cliOptions.config" type="VibeAuditConfig">
+      A pre-resolved `VibeAuditConfig` object. When provided, Vibe Audit skips loading `.vibe-audit.json` from disk entirely and uses this object directly. Useful when you construct configuration programmatically or need deterministic scan behavior regardless of what config files exist on disk.
+
+      Omit this field (or pass `undefined`) to let Vibe Audit load config from `.vibe-audit.json` in `targetDir` as normal.
+    </ParamField>
+  </Expandable>
 </ParamField>
 
 ## Return value
@@ -67,27 +73,31 @@ audit(targetDir: string, cliOptions?: AuditOptions): Promise<AuditResult>
 `audit()` returns a `Promise` that resolves to an `AuditResult` object:
 
 <ResponseField name="findings" type="Finding[]">
-  Array of all findings produced by the scan, sorted by severity: criticals first, then warnings, then info. Each element is a `Finding` object — see the section below for the full field list. The array is empty (`[]`) when the project is clean.
+  Array of all findings produced by the scan, sorted by severity: criticals first, then warnings, then info. Each element is a `Finding` object — see the [Finding object](#finding-object) section below for the full field list. The array is empty (`[]`) when the project is clean.
 </ResponseField>
 
 <ResponseField name="exitCode" type="number">
   `0` — no critical findings (and no warnings when `strict: true` is set).
 
-  `1` — one or more critical findings were found; OR one or more warning findings were found with `strict: true`.
+  `1` — one or more critical findings were found; OR one or more warning findings were found when `strict: true`.
 
   Pass this directly to `process.exit(exitCode)` to integrate with CI systems that check the process exit code.
 </ResponseField>
 
 ## Finding object
 
-Each element of the `findings` array is a `Finding` object with the following fields:
+Each element of the `findings` array is a `Finding` object. Security findings carry CWE, CVSS, and OWASP metadata; accessibility findings carry a WCAG criterion instead; performance and observability findings are quality checks with neither.
 
 <ResponseField name="ruleId" type="string">
-  The unique rule identifier that produced this finding. Examples: `"exposed-secrets"`, `"ai-prompt-injection"`, `"missing-auth"`. Use this field to look up the rule's documentation or to suppress specific findings with `// vibe-audit-ignore-next-line <ruleId>`.
+  The unique rule identifier that produced this finding. Examples: `"exposed-secrets"`, `"ai-prompt-injection"`, `"missing-auth"`. Use this field to look up rule documentation or to suppress specific findings with an inline `// vibe-audit-ignore-next-line <ruleId>` comment.
+</ResponseField>
+
+<ResponseField name="ruleName" type="string">
+  The human-readable display name for the rule. Example: `"Exposed Secrets"`. Useful for building reports or dashboards where a readable label is preferable to the kebab-case rule ID.
 </ResponseField>
 
 <ResponseField name="severity" type="string">
-  One of `"critical"`, `"warning"`, or `"info"`. Maps to the 🔴 CRIT / 🟡 WARN / ⚪ INFO labels shown in the CLI output.
+  One of `"critical"`, `"warning"`, or `"info"`. Maps directly to the 🔴 CRIT / 🟡 WARN / ⚪ INFO labels shown in the CLI output.
 </ResponseField>
 
 <ResponseField name="message" type="string">
@@ -99,26 +109,40 @@ Each element of the `findings` array is a `Finding` object with the following fi
 </ResponseField>
 
 <ResponseField name="line" type="number">
-  The line number in `file` where the vulnerable pattern begins. Use together with `file` to jump directly to the finding in your editor.
+  The line number in `file` where the vulnerable pattern begins. Use together with `file` to jump directly to the finding in your editor or to link to the exact line in a code review tool. May be `undefined` for project-level findings that are not tied to a specific line.
+</ResponseField>
+
+<ResponseField name="evidence" type="string">
+  A sanitized code snippet from the file showing the matched pattern. Sensitive values (e.g. secret strings) are redacted before this field is populated. Useful for displaying context in dashboards without exposing raw secrets.
+</ResponseField>
+
+<ResponseField name="fix" type="string">
+  A plain-English explanation of how to remediate this finding, or a copy-paste prompt you can hand directly to an AI coding assistant. Every finding includes a fix — no "go read the OWASP docs."
 </ResponseField>
 
 <ResponseField name="cweId" type="string">
-  The CWE (Common Weakness Enumeration) identifier for this finding. Example: `"CWE-798"`. Present on all security rules. `undefined` for accessibility, performance, and observability rules, which are quality checks rather than security weaknesses.
+  The CWE (Common Weakness Enumeration) identifier for this finding. Example: `"CWE-798"`. Present on security rules. `undefined` for accessibility and performance/observability rules.
 </ResponseField>
 
 <ResponseField name="cvssScore" type="number">
-  The CVSS v3.1 base score for this finding, ranging from `0.0` to `10.0`. Present on all security rules. `undefined` for accessibility, performance, and observability rules.
+  The CVSS v3.1 base score for this finding, on a scale of `0.0` to `10.0`. Present on security rules. `undefined` for accessibility and performance/observability rules.
 </ResponseField>
 
 <ResponseField name="owaspCategory" type="string">
-  The OWASP Top 10 (2021) category this finding maps to. Example: `"A02:2021 – Cryptographic Failures"`. Present on all security rules. `undefined` for accessibility, performance, and observability rules.
+  The OWASP Top 10 (2021) category this finding maps to. Example: `"A02:2021 – Cryptographic Failures"`. Present on security rules. `undefined` for accessibility and performance/observability rules.
 </ResponseField>
 
-## Full example
+<ResponseField name="wcag" type="string">
+  The WCAG success criterion for accessibility findings. Example: `"WCAG 1.1.1 (Level A)"`. Present on accessibility rules (`a11y-*`) in place of `cweId`, `cvssScore`, and `owaspCategory`. `undefined` for security and performance/observability rules.
+</ResponseField>
 
-The example below audits a local project in strict mode, prints a summary, and exits with the appropriate code for CI:
+## Examples
 
-```js audit-example.js
+### CI integration: enforce zero criticals in a build script
+
+The example below audits a local project in strict mode, prints a summary, and exits with the correct code for any CI system that checks the process exit status:
+
+```js audit-ci.js
 import { audit } from '@jackdog668/vibeaudit';
 import { resolve } from 'node:path';
 
@@ -139,12 +163,59 @@ if (criticals.length > 0) {
   console.log('\nTop critical findings:');
   for (const f of criticals.slice(0, 5)) {
     console.log(`  [${f.ruleId}] ${f.file}:${f.line} — ${f.message}`);
+    if (f.cweId) console.log(`    CWE: ${f.cweId}  CVSS: ${f.cvssScore}  OWASP: ${f.owaspCategory}`);
+    console.log(`    Fix: ${f.fix}`);
   }
 }
 
 process.exit(exitCode);
 ```
 
+### Custom security dashboard: scan a GitHub repo and build a severity breakdown
+
+This pattern fetches a remote repository, groups findings by OWASP category, and writes a structured JSON payload ready to post to a dashboard API:
+
+```js github-scan.js
+import { audit } from '@jackdog668/vibeaudit';
+import { writeFile } from 'node:fs/promises';
+
+// Scan a public GitHub repo — set GITHUB_TOKEN to avoid rate limiting
+const { findings } = await audit('your-org/your-repo', {
+  format: 'json',
+  skipSca: true, // SCA only applies to local file systems
+});
+
+// Separate security findings (have owaspCategory) from quality findings
+const security = findings.filter(f => f.owaspCategory);
+const quality  = findings.filter(f => !f.owaspCategory);
+
+// Build a breakdown by OWASP category for the dashboard
+const owaspBreakdown = {};
+for (const f of security) {
+  owaspBreakdown[f.owaspCategory] ??= { critical: 0, warning: 0, info: 0 };
+  owaspBreakdown[f.owaspCategory][f.severity]++;
+}
+
+const payload = {
+  scannedAt: new Date().toISOString(),
+  repository: 'your-org/your-repo',
+  summary: {
+    critical: findings.filter(f => f.severity === 'critical').length,
+    warning:  findings.filter(f => f.severity === 'warning').length,
+    info:     findings.filter(f => f.severity === 'info').length,
+  },
+  owaspBreakdown,
+  findings,
+};
+
+await writeFile('dashboard-payload.json', JSON.stringify(payload, null, 2));
+console.log(`${payload.summary.critical} criticals · ${payload.summary.warning} warnings`);
+```
+
 <Note>
-  The `format` option controls what Vibe Audit prints to stdout — it doesn't affect the structure of the `findings` array returned to your code. The findings array is always the same structured objects regardless of format.
+  The `format` option controls what Vibe Audit prints to stdout during the scan — it does not affect the structure of the `findings` array returned to your code. The findings array is always the same structured objects regardless of the `format` you set.
 </Note>
+
+<Tip>
+  When building dashboards or automating triage, `finding.fix` gives you a ready-made remediation prompt you can pass directly to an AI coding assistant on behalf of the developer — no manual rule lookup required.
+</Tip>

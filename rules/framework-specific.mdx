@@ -1,7 +1,7 @@
 ---
-title: "Framework Rules: Next.js, Supabase, Firebase, Vercel, Netlify"
+title: "Framework Rules: Next.js, Supabase, Firebase, and Vercel"
 sidebarTitle: "Frameworks"
-description: "11 framework-specific rules for Next.js, Supabase, Firebase, Vercel, and Netlify. Catch Server Action exposure, missing RLS, service key leaks, and middleware bypasses."
+description: "11 rules for Next.js, Supabase, Firebase, Vercel, and Netlify. Catch missing RLS, service key leaks, Server Action exposure, and middleware bypasses."
 ---
 
 AI tools often misuse framework APIs in ways that create critical security holes — Supabase service keys in client code, Firebase Admin SDK in the browser, Next.js Server Actions without auth. These mistakes are especially common because the AI has seen thousands of tutorials that demonstrate the APIs in isolation, without security context. These 11 rules catch the most common framework-specific mistakes before they reach production.

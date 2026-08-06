@@ -12,12 +12,12 @@ AI-generated apps introduce unique security risks that traditional scanners miss
 
 ## Rules
 
-<Accordion title="ai-prompt-injection — User Input in LLM Prompts (CRIT · CVSS 8.6 · CWE-77)">
-  **Severity:** Critical &nbsp;|&nbsp; **CVSS:** 8.6 &nbsp;|&nbsp; **CWE:** CWE-77 (Improper Neutralization of Special Elements used in a Command)
+<Accordion title="ai-prompt-injection">
+  **Severity:** 🔴 CRIT · **CVSS:** 8.6 · **CWE:** [CWE-77](https://cwe.mitre.org/data/definitions/77.html)
 
-  **What it catches:** User-supplied text passed directly into an LLM prompt without sanitization or a system/user message boundary. An attacker can override your system prompt, extract confidential instructions, or coerce the model into performing unintended actions.
+  Detects user-supplied text passed directly into an LLM prompt without sanitization or a system/user message boundary. An attacker can override your system prompt, extract confidential instructions, or coerce the model into performing unintended actions.
 
-  **Vulnerable code:**
+  **Vulnerable:**
   ```js
   // ❌ Raw user input injected straight into the prompt
   const response = await openai.chat.completions.create({
@@ -31,7 +31,7 @@ AI-generated apps introduce unique security risks that traditional scanners miss
   });
   ```
 
-  **Fixed code:**
+  **Fixed:**
   ```js
   // ✅ Separate system context from user content; validate and truncate input
   const MAX_INPUT_LENGTH = 2000;
@@ -60,12 +60,12 @@ AI-generated apps introduce unique security risks that traditional scanners miss
   ```
 </Accordion>
 
-<Accordion title="payment-amount-client — Payment Amount from Client (CRIT · CVSS 8.6 · CWE-602)">
-  **Severity:** Critical &nbsp;|&nbsp; **CVSS:** 8.6 &nbsp;|&nbsp; **CWE:** CWE-602 (Client-Side Enforcement of Server-Side Security)
+<Accordion title="payment-amount-client">
+  **Severity:** 🔴 CRIT · **CVSS:** 8.6 · **CWE:** [CWE-602](https://cwe.mitre.org/data/definitions/602.html)
 
-  **What it catches:** Payment amounts (price, quantity, total) read from the request body and passed directly to Stripe or another payment provider. Any user can open DevTools, modify the request, and pay \$0.01 for a \$99 product.
+  Detects payment amounts (price, quantity, total) read from the request body and passed directly to Stripe or another payment provider. Any user can open DevTools, modify the request, and pay \$0.01 for a \$99 product.
 
-  **Vulnerable code:**
+  **Vulnerable:**
   ```js
   // ❌ Amount comes from the client — trivially manipulated
   app.post('/checkout', async (req, res) => {
@@ -80,7 +80,7 @@ AI-generated apps introduce unique security risks that traditional scanners miss
   });
   ```
 
-  **Fixed code:**
+  **Fixed:**
   ```js
   // ✅ Look up the canonical price server-side — never trust the client
   const PRODUCT_PRICES = {
@@ -108,12 +108,12 @@ AI-generated apps introduce unique security risks that traditional scanners miss
   ```
 </Accordion>
 
-<Accordion title="stripe-webhook-no-verify — Stripe Webhooks Without Signature Check (CRIT · CVSS 8.1 · CWE-345)">
-  **Severity:** Critical &nbsp;|&nbsp; **CVSS:** 8.1 &nbsp;|&nbsp; **CWE:** CWE-345 (Insufficient Verification of Data Authenticity)
+<Accordion title="stripe-webhook-no-verify">
+  **Severity:** 🔴 CRIT · **CVSS:** 8.1 · **CWE:** [CWE-345](https://cwe.mitre.org/data/definitions/345.html)
 
-  **What it catches:** Stripe webhook handlers that parse the event payload without calling `stripe.webhooks.constructEvent()`. Without signature verification, any attacker can POST a fake `payment_intent.succeeded` event to your endpoint and trigger order fulfillment, subscription upgrades, or account credits for free.
+  Detects Stripe webhook handlers that parse the event payload without calling `stripe.webhooks.constructEvent()`. Without signature verification, any attacker can POST a fake `payment_intent.succeeded` event to your endpoint and trigger order fulfillment, subscription upgrades, or account credits for free.
 
-  **Vulnerable code:**
+  **Vulnerable:**
   ```js
   // ❌ No signature verification — anyone can POST fake events
   app.post('/webhooks/stripe', express.json(), async (req, res) => {
@@ -127,7 +127,7 @@ AI-generated apps introduce unique security risks that traditional scanners miss
   });
   ```
 
-  **Fixed code:**
+  **Fixed:**
   ```js
   // ✅ Verify the Stripe signature before trusting the payload
   app.post(
@@ -158,12 +158,12 @@ AI-generated apps introduce unique security risks that traditional scanners miss
   ```
 </Accordion>
 
-<Accordion title="ai-response-trusted — LLM Output Used Without Sanitization (WARN · CVSS 6.5 · CWE-20)">
-  **Severity:** Warning &nbsp;|&nbsp; **CVSS:** 6.5 &nbsp;|&nbsp; **CWE:** CWE-20 (Improper Input Validation)
+<Accordion title="ai-response-trusted">
+  **Severity:** 🟡 WARN · **CVSS:** 6.5 · **CWE:** [CWE-20](https://cwe.mitre.org/data/definitions/20.html)
 
-  **What it catches:** LLM output piped directly into `eval()`, `innerHTML`, or a SQL/shell command without sanitization. LLMs are not trusted inputs — model output can be manipulated via prompt injection, model poisoning, or simply by a user whose content the model reflected back.
+  Detects LLM output piped directly into `eval()`, `innerHTML`, or a SQL/shell command without sanitization. LLMs are not trusted inputs — model output can be manipulated via prompt injection, model poisoning, or simply by a user whose content the model reflected back.
 
-  **Vulnerable code:**
+  **Vulnerable:**
   ```js
   // ❌ LLM output rendered directly into the DOM
   const aiResponse = await getAIResponse(userQuery);
@@ -174,7 +174,7 @@ AI-generated apps introduce unique security risks that traditional scanners miss
   eval(codeSnippet);
   ```
 
-  **Fixed code:**
+  **Fixed:**
   ```js
   import DOMPurify from 'dompurify';
 
@@ -188,12 +188,12 @@ AI-generated apps introduce unique security risks that traditional scanners miss
   ```
 </Accordion>
 
-<Accordion title="ai-cost-exposure — Unbounded AI API Spend (WARN · CVSS 5.3 · CWE-770)">
-  **Severity:** Warning &nbsp;|&nbsp; **CVSS:** 5.3 &nbsp;|&nbsp; **CWE:** CWE-770 (Allocation of Resources Without Limits or Throttling)
+<Accordion title="ai-cost-exposure">
+  **Severity:** 🟡 WARN · **CVSS:** 5.3 · **CWE:** [CWE-770](https://cwe.mitre.org/data/definitions/770.html)
 
-  **What it catches:** AI API calls (OpenAI, Anthropic, Gemini, etc.) made without `max_tokens` or equivalent spend controls. A single unauthenticated endpoint that passes arbitrary user content to an LLM with no token cap can rack up thousands of dollars in API charges within minutes.
+  Detects AI API calls (OpenAI, Anthropic, Gemini, etc.) made without `max_tokens` or equivalent spend controls. A single unauthenticated endpoint that passes arbitrary user content to an LLM with no token cap can rack up thousands of dollars in API charges within minutes.
 
-  **Vulnerable code:**
+  **Vulnerable:**
   ```js
   // ❌ No token limit — user can send a megabyte of text and cost you dearly
   const response = await openai.chat.completions.create({
@@ -202,7 +202,7 @@ AI-generated apps introduce unique security risks that traditional scanners miss
   });
   ```
 
-  **Fixed code:**
+  **Fixed:**
   ```js
   // ✅ Enforce max_tokens per request AND validate input length up front
   const MAX_USER_MESSAGE_CHARS = 1000;

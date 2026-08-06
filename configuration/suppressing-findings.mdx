@@ -25,12 +25,15 @@ const admin = createServiceRoleClient(); // vibe-audit-ignore supabase-service-k
 
 ## Suppress all rules on a line
 
-Omit the rule ID entirely to suppress every rule that would fire on that line. Use this sparingly — it hides all findings, not just the one you've reviewed.
+Add a bare `// vibe-audit-ignore` (no rule ID) as a trailing comment on the same line to suppress every rule that would fire on that line. Use this sparingly — it hides all findings, not just the one you've reviewed.
 
 ```js
-// vibe-audit-ignore
-const legacyConfig = { debug: true }; // intentional, internal tool only
+const legacyConfig = { debug: true }; // vibe-audit-ignore
 ```
+
+<Note>
+  A bare `// vibe-audit-ignore` must be a **trailing comment on the same line** as the finding. Placing it on the line above has no effect — use `// vibe-audit-ignore-next-line` instead if you need the comment on a preceding line.
+</Note>
 
 ## Suppress multiple rules
 
@@ -53,7 +56,7 @@ Not every finding warrants a code change, but suppression should always be a del
     Hardcoded API keys in test files are expected. Suppress `exposed-secrets` or `high-entropy-strings` and note that the value is a non-production fixture.
   </Step>
   <Step title="Suppress known-safe patterns">
-    If your HTML escaper wraps every `innerHTML` call but Vibe Audit doesn't recognize its name, suppress the XSS finding — or, better, add the function to [`customEscapers`](/configuration/config-file#using-custom-auth-guards) so you don't need per-line suppressions.
+    If your HTML escaper wraps every `innerHTML` call but Vibe Audit doesn't recognize its name, suppress the XSS finding — or, better, add the function to [`customEscapers`](/configuration/config-file#using-custom-escapers) in your config so you don't need per-line suppressions across your whole codebase.
   </Step>
   <Step title="Fix real vulnerabilities — never suppress them">
     A `CRIT` finding on a production route is almost never a false positive. Investigate before suppressing, and if it turns out to be genuine, fix it instead.

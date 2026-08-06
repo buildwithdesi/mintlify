@@ -1,43 +1,43 @@
 ---
-title: "AI Fix Prompts: Copy-Paste Security Fixes for Your AI Tool"
+title: "AI Fix Prompts: Copy-Paste Security Fixes for Any AI Tool"
 sidebarTitle: "Fix Prompts"
-description: "Every finding ships with a copy-paste AI fix prompt. Use --fix to generate fixes for Claude Code, Cursor, Lovable, Replit, Firebase Studio, and more."
+description: "Every Vibe Audit finding includes a ready-to-paste fix prompt for your AI tool. Use --fix to get fixes for Claude Code, Cursor, Replit, Lovable, and more."
 ---
 
 Every Vibe Audit finding comes with two things: a plain-English explanation of what the vulnerability is and why it matters, plus a ready-to-use copy-paste prompt you can drop directly into your AI coding tool. You don't need to translate security jargon like "CWE-798" or "CVSS 7.5" into instructions — Vibe Audit does that translation for you, producing prompts that tell your AI exactly what to search for, what to change, and which files to touch.
 
 ## Getting fix prompts
 
-You can generate fix prompts in three ways depending on your workflow:
+You can access fix prompts in three ways depending on your workflow:
 
 ```bash
 # Show prompts in terminal + save VIBE-AUDIT-FIXES.md
 npx @jackdog668/vibeaudit --fix
 
-# Only save the file (no terminal output)
+# Only save the fix file (no terminal output)
 npx @jackdog668/vibeaudit --fix-file
 
-# Fix prompts embedded in markdown report
+# Fix prompts embedded in a Markdown report
 npx @jackdog668/vibeaudit --format markdown > audit-report.md
 ```
 
-`--fix` is best for interactive sessions: you see every finding and its prompt right in the terminal, and the `VIBE-AUDIT-FIXES.md` file is saved for reference. `--fix-file` is useful in automated scripts where you want to produce the fix file without cluttering the terminal output.
+`--fix` is best for interactive sessions: you see every finding and its prompt right in the terminal, and `VIBE-AUDIT-FIXES.md` is saved as a reference you can keep open while working. `--fix-file` is useful in automated scripts where you want to produce the fix file without cluttering the terminal output. The HTML report (`--format html`) also includes a one-click copy button for each finding's prompt.
 
 ## Supported AI coding platforms
 
 Fix prompts are tuned to the capabilities and constraints of each platform. For IDEs with full file system access, prompts include specific file paths and line numbers. For chat-based builders, prompts describe the pattern to look for rather than a precise file reference.
 
-| Platform | Type | Strengths |
-|----------|------|-----------|
-| Claude Code | Terminal IDE | Full file access, terminal, multi-file edits |
-| Firebase Studio | Cloud IDE | Full IDE, terminal, Firebase integration |
-| Cursor / Windsurf | Desktop IDE | Full file access, terminal, AI editing |
-| Replit | Cloud IDE | Full IDE, terminal, package management |
-| Google AI Studio | Chat | Code generation, prototyping |
-| Lovable | Chat builder | Component generation, backend functions |
-| Base44 | Chat builder | App builder, server functions |
-| Bolt / v0 | Chat builder | Component generation, deployment |
-| Canva Code | Design tool | Frontend/design focused |
+| Platform | Type | Strengths | Limitations |
+|----------|------|-----------|-------------|
+| **Claude Code** | Terminal IDE | Full file access, terminal, multi-file edits | — |
+| **Firebase Studio** | Cloud IDE | Full IDE, terminal, Firebase integration | — |
+| **Cursor / Windsurf** | Desktop IDE | Full file access, terminal, AI editing | — |
+| **Replit** | Cloud IDE | Full IDE, terminal, package management | — |
+| **Google AI Studio** | Chat | Code generation, prototyping | No direct file editing |
+| **Lovable** | Chat builder | Component generation, backend functions | Limited file access |
+| **Base44** | Chat builder | App builder, server functions | Limited infrastructure control |
+| **Bolt / v0** | Chat builder | Component generation, deployment | Limited server-side access |
+| **Canva Code** | Design tool | Frontend and design focused | No server-side, no secrets |
 
 ## What a fix prompt looks like
 
@@ -62,12 +62,12 @@ settings panel, not in code. Replit: use the Secrets tab. Canva Code:
 secrets should never be in frontend code — use a backend proxy.
 ```
 
-Each prompt is structured the same way: it names the problem, lists exact steps to fix it, gives a code example where applicable, and ends with platform-specific notes so the advice stays relevant regardless of which tool you use.
+Each prompt follows the same structure: it names the problem, lists exact steps to fix it, includes code examples where applicable, and ends with platform-specific notes so the advice stays accurate regardless of which tool you paste it into.
 
 <Tip>
-  For IDEs with full file access — Claude Code, Cursor, and Firebase Studio — Vibe Audit tailors the prompt to include specific file paths and line numbers from your actual scan results, so your AI tool can jump straight to the affected code.
+  For IDEs with full file access — Claude Code, Cursor, and Firebase Studio — Vibe Audit tailors the prompt with the specific file paths and line numbers from your actual scan results, so your AI tool can jump straight to the affected code.
 </Tip>
 
 <Note>
-  Fix prompts are generated for **security findings** only. Accessibility (WCAG) and scale/performance findings include plain-English explanations but are not AI-prompted by default, since they typically require design judgment rather than a targeted code change.
+  Fix prompts cover all **security findings**. Accessibility (WCAG) and scale/performance findings include plain-English explanations and fix guidance but target those quality concerns rather than security remediations.
 </Note>

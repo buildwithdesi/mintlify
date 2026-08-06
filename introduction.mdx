@@ -1,7 +1,7 @@
 ---
-title: "Vibe Audit: Security Scanner for AI-Generated Code"
+title: "Why Every AI-Generated Codebase Needs a Security Scan"
 sidebarTitle: "Introduction"
-description: "Vibe Audit finds security vulnerabilities that AI coding tools leave behind — exposed API keys, missing auth, SQL injection, and more — with zero configuration."
+description: "AI coding tools write working code — but working and secure aren't the same. Learn what Vibe Audit catches and how its AST-powered analysis engine works."
 ---
 
 AI coding tools are remarkably good at generating working code. But working and secure are not the same thing. Every day, developers ship vibe-coded apps with API keys hardcoded in source files, Supabase tables that lack Row Level Security, API routes with zero authentication, and user input piped straight into SQL queries or LLM prompts. Vibe Audit finds these vulnerabilities in seconds and tells you exactly how to fix them — with plain-English explanations and ready-to-use prompts for the AI tool you already work in.
@@ -57,8 +57,8 @@ The highest-impact rules in Vibe Audit — including IDOR detection, mass assign
 
 ## Fix prompts included
 
-Every finding Vibe Audit reports ships with a copy-paste fix prompt that you can drop directly into your AI coding tool of choice. Prompts include platform-specific notes accounting for each tool's file access model and capabilities. Supported platforms include Claude Code, Cursor, Windsurf, Firebase Studio, Replit, Lovable, Google AI Studio, Base44, Bolt, v0, and Canva Code. Run `--fix` to see prompts in the terminal and save them to `VIBE-AUDIT-FIXES.md`, or use `--format markdown` to embed them in a shareable document or pull request.
+Every finding Vibe Audit reports ships with a copy-paste fix prompt that you can drop directly into your AI coding tool of choice. Prompts include platform-specific notes accounting for each tool's file access model and capabilities. Supported platforms include Claude Code, Cursor, Windsurf, Firebase Studio, Replit, Lovable, Google AI Studio, Base44, Bolt, v0, and Canva Code. Run `--fix` to see prompts in the terminal and save them to `VIBE-AUDIT-FIXES.md` in your working directory, or use `--format markdown` to embed them in a shareable document or pull request.
 
 <Note>
-  Vibe Audit passes its own security checks in strict mode — it audits itself with every release. Run `npm run audit:self` in the repository to see the scan results firsthand.
+  Vibe Audit is designed to pass its own security checks in strict mode. Every release is scanned before publishing — run `npx @jackdog668/vibeaudit --strict` in any project to see the same rigorous analysis applied to your code.
 </Note>

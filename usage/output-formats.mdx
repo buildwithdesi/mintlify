@@ -1,19 +1,19 @@
 ---
 title: "Vibe Audit Output Formats: Terminal, HTML, JSON, Markdown"
 sidebarTitle: "Output Formats"
-description: "Vibe Audit supports four output formats. Use terminal for local checks, HTML for shareable reports, JSON for CI pipelines, and Markdown for PRs."
+description: "Vibe Audit supports four output formats: terminal for local checks, HTML for shareable interactive reports, JSON for CI pipelines, and Markdown for PRs."
 ---
 
-Vibe Audit gives you four output formats so you can fit the report into any workflow — a quick terminal check before committing, an interactive HTML report to share with your team, a Markdown file to paste into a PR description, or machine-readable JSON for automated pipelines. Every security finding in every format carries its CWE ID, CVSS v3.1 score, and OWASP Top 10 category.
+Vibe Audit gives you four output formats so the report fits any workflow — a quick terminal check before committing, an interactive HTML report to share with your team, a Markdown file to paste into a PR description, or machine-readable JSON for automated pipelines. Every security finding in every format carries its CWE ID, CVSS v3.1 score, and OWASP Top 10 (2021) category. Accessibility findings carry a WCAG success criterion instead; scale and performance findings are quality checks with no security taxonomy.
 
 ## Terminal (default)
 
 The terminal reporter is the default and requires no flag. Run `npx @jackdog668/vibeaudit` and you get an interactive, color-coded summary immediately:
 
 - **Security grade** — an A–F letter grade for the whole codebase
-- **Per-file finding counts** — see which files have the most issues at a glance
-- **Severity labels** — `CRIT`, `WARN`, and `INFO` in color so criticals stand out
+- **Severity labels** — `CRIT`, `WARN`, and `INFO` with color so criticals are impossible to miss
 - **CVSS scores** — numeric base scores alongside each finding
+- **Per-file finding counts** — see which files have the most issues at a glance
 - **Colored severity bar** — a visual breakdown of the finding distribution
 
 ```bash
@@ -21,20 +21,23 @@ npx @jackdog668/vibeaudit
 ```
 
 <Note>
-  The terminal reporter writes to `stdout`. Pipe it through `less` if you have many findings: `npx @jackdog668/vibeaudit | less -R`.
+  The terminal reporter writes to `stdout`. If you have many findings, pipe through `less` to scroll comfortably: `npx @jackdog668/vibeaudit | less -R`.
 </Note>
 
 ## HTML report
 
-The HTML reporter produces a **self-contained, interactive report** in a single file with no external dependencies. Open it in any browser or email it to a stakeholder — everything is inlined. The report includes:
+The HTML reporter produces a **self-contained, interactive security report** in a single file with zero external dependencies — all CSS and JavaScript are inlined. Open it in any browser, email it to a stakeholder, or attach it to a Jira ticket. Nothing needs an internet connection to render. The report includes:
 
-- **A–F security grade** displayed prominently in the header
-- **CVSS score distribution chart** — visualize the spread of low, medium, high, and critical scores
-- **OWASP Top 10 (2021) coverage grid** — see which attack categories have findings
-- **Searchable and filterable findings table** — filter by severity, search by file name or rule ID
-- **One-click copy of fix prompts** — paste straight into your AI coding tool
-- **Dark mode toggle** — friendly for long review sessions
-- **PDF-exportable layout** — use your browser's print-to-PDF for an audit-ready document
+- **A–F security grade** displayed prominently in the report header
+- **Executive dashboard** — critical, warning, and info counts with at-a-glance status cards
+- **CVSS score distribution chart** — a visual bar chart across the Critical / High / Medium / Low / Info ranges
+- **OWASP Top 10 (2021) coverage grid** — one card per attack category showing how many findings fall into each class
+- **File-by-file breakdown** — every affected file with per-severity counts so you can triage by blast radius
+- **Code evidence per finding** — the actual vulnerable code snippet, shown inline so reviewers don't need to switch files
+- **Searchable, filterable findings table** — filter by severity, search by file name, rule ID, or CWE; sort on the fly
+- **One-click copy of fix prompts** — paste straight into Claude Code, Cursor, Lovable, or any AI coding tool
+- **Dark mode toggle** — easy on the eyes for late-night security reviews
+- **PDF-exportable layout** — use your browser's print-to-PDF for an audit-ready document to send to clients or compliance teams
 
 ```bash
 npx @jackdog668/vibeaudit --format html > audit-report.html
@@ -46,23 +49,23 @@ npx @jackdog668/vibeaudit --format html > audit-report.html
 
 ## Markdown
 
-The Markdown reporter outputs plain Markdown with all findings formatted for readability, including copy-paste fix prompts at the end of each finding. It's the fastest way to drop a security report into a pull request, a Notion page, or a GitHub issue.
+The Markdown reporter outputs plain Markdown with all findings formatted for readability, including copy-paste fix prompts embedded after each finding. It's the fastest way to drop a security report into a pull request, a Notion page, or a GitHub issue.
 
 ```bash
 npx @jackdog668/vibeaudit --format markdown > audit-report.md
 ```
 
-Redirect the output to a file, then paste the contents wherever you need them. The fix prompts are included inline so reviewers can copy them directly from the rendered Markdown.
+Redirect the output to a file, then paste the contents wherever you need them. The fix prompts are included inline so reviewers can copy them directly from the rendered Markdown without opening a separate tool.
 
 ## JSON
 
-The JSON reporter emits machine-readable output that you can pipe to other tools, ingest into a SIEM, or process in custom CI scripts. Each finding is a structured object with all metadata fields included.
+The JSON reporter emits machine-readable output you can pipe to other tools, ingest into a SIEM, or process in custom CI scripts. Each finding is a structured object with every metadata field populated.
 
 ```bash
 npx @jackdog668/vibeaudit --format json --strict
 ```
 
-Here's an example of a single finding object in the JSON output:
+Here is an example of a single finding object in the JSON output:
 
 ```json
 {
@@ -83,9 +86,9 @@ Here's an example of a single finding object in the JSON output:
 
 ## Format comparison
 
-| Format | Flag | Best For |
+| Format | Flag | Best for |
 |--------|------|----------|
-| Terminal | *(default)* | Quick local checks |
-| HTML | `--format html` | Sharing reports, presentations |
-| Markdown | `--format markdown` | PRs, documentation |
-| JSON | `--format json` | CI pipelines, automation |
+| Terminal | *(default)* | Quick local checks before committing |
+| HTML | `--format html` | Sharing reports, stakeholder reviews, compliance |
+| Markdown | `--format markdown` | PRs, Notion, GitHub issues |
+| JSON | `--format json` | CI pipelines, SIEMs, custom automation |

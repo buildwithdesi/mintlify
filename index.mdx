@@ -1,7 +1,7 @@
 ---
-title: "Vibe Audit: Security Scanner for AI-Generated Code"
+title: "Vibe Audit — Zero-Config Security Scanner for AI Code"
 sidebarTitle: "Home"
-description: "Vibe Audit scans AI-generated codebases for security vulnerabilities in seconds. Find exposed secrets, missing auth, injection flaws, and more — before you ship."
+description: "Catch exposed secrets, missing auth, injection flaws, and 99 more vulnerabilities in your AI-generated codebase. One npx command. No setup required."
 ---
 
 Vibe Audit is a zero-config security scanner built specifically for AI-generated (vibe-coded) codebases. Point it at any local project or GitHub repository and get a full security report in seconds — including exposed API keys, missing authentication, injection vulnerabilities, framework-specific misconfigurations, and more. No sign-up, no API key, no configuration file required.
@@ -34,22 +34,22 @@ npx @jackdog668/vibeaudit
 Vibe Audit ships with 102 rules across 17 attack surface categories. Every security finding includes a CWE ID, CVSS v3.1 score, OWASP Top 10 mapping, plain-English explanation, and a copy-paste fix prompt for your AI coding tool.
 
 <CardGroup cols={3}>
-  <Card title="Zero Config" icon="bolt">
+  <Card title="Zero Config" icon="bolt" href="/quickstart">
     Run `npx @jackdog668/vibeaudit` with no setup. Vibe Audit discovers your project structure automatically.
   </Card>
-  <Card title="102 Security Rules" icon="shield-halved">
+  <Card title="102 Security Rules" icon="shield-halved" href="/rules/overview">
     Covers secrets, auth, injection, framework quirks, AI/payment risks, infrastructure, and more.
   </Card>
-  <Card title="CWE & CVSS Metadata" icon="tags">
+  <Card title="CWE & CVSS Metadata" icon="tags" href="/rules/overview">
     Every finding maps to a CWE ID, CVSS v3.1 base score, and OWASP Top 10 (2021) category.
   </Card>
-  <Card title="Copy-Paste Fix Prompts" icon="wand-magic-sparkles">
+  <Card title="Copy-Paste Fix Prompts" icon="wand-magic-sparkles" href="/quickstart">
     Use `--fix` to generate prompts ready to drop into Claude Code, Cursor, Lovable, Replit, and more.
   </Card>
-  <Card title="Interactive HTML Reports" icon="file-chart-column">
+  <Card title="Interactive HTML Reports" icon="file-chart-column" href="/usage/output-formats">
     Use `--format html` for a self-contained report with an A–F security grade, CVSS charts, and an OWASP coverage grid.
   </Card>
-  <Card title="CI/CD Integration" icon="gear">
+  <Card title="CI/CD Integration" icon="gear" href="/usage/cli-reference">
     Use `--format json --strict` in GitHub Actions or any CI pipeline to fail builds on security findings.
   </Card>
 </CardGroup>

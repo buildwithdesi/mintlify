@@ -1,7 +1,7 @@
 ---
 title: "Infrastructure Rules: Docker, Databases, and Serverless"
 sidebarTitle: "Infrastructure"
-description: "3 rules covering Docker containers running as root, database ports exposed to the host, and filesystem writes in serverless environments that silently lose data."
+description: "3 rules: Docker containers running as root, database ports exposed on the host, and serverless filesystem writes that silently lose data on cold start."
 ---
 
 Infrastructure misconfigurations in Docker Compose files and serverless environments can silently lose data or expose your database to the internet. These 3 rules catch the most common deployment mistakes in AI-generated projects — patterns that AI coding tools reproduce faithfully from tutorials that were never intended for production use. Each rule maps directly to a misconfiguration that is trivially introduced and non-trivially debugged in production.
@@ -12,12 +12,12 @@ Infrastructure misconfigurations in Docker Compose files and serverless environm
 
 ## Rules
 
-<Accordion title="docker-root-user — Container Running as Root (WARN · CVSS 6.5 · CWE-250)">
-  **Severity:** Warning &nbsp;|&nbsp; **CVSS:** 6.5 &nbsp;|&nbsp; **CWE:** CWE-250 (Execution with Unnecessary Privileges)
+<Accordion title="docker-root-user">
+  **Severity:** 🟡 WARN · **CVSS:** 6.5 · **CWE:** [CWE-250](https://cwe.mitre.org/data/definitions/250.html)
 
-  **What it catches:** Dockerfiles that do not include a `USER` directive, meaning the container process runs as `root` (UID 0). If an attacker exploits a vulnerability in your application, they immediately have root access inside the container — and any container escape vulnerability gives them root on the host.
+  Detects Dockerfiles that do not include a `USER` directive, meaning the container process runs as `root` (UID 0). If an attacker exploits a vulnerability in your application, they immediately have root access inside the container — and any container escape vulnerability gives them root on the host.
 
-  **Vulnerable code:**
+  **Vulnerable:**
   ```dockerfile
   # ❌ No USER directive — process runs as root
   FROM node:20-alpine
@@ -31,7 +31,7 @@ Infrastructure misconfigurations in Docker Compose files and serverless environm
   CMD ["node", "server.js"]
   ```
 
-  **Fixed code:**
+  **Fixed:**
   ```dockerfile
   # ✅ Create a non-root user and switch to it before running the app
   FROM node:20-alpine
@@ -54,12 +54,12 @@ Infrastructure misconfigurations in Docker Compose files and serverless environm
   </Tip>
 </Accordion>
 
-<Accordion title="exposed-database-port — Database Port Bound to Host (WARN · CVSS 5.3 · CWE-284)">
-  **Severity:** Warning &nbsp;|&nbsp; **CVSS:** 5.3 &nbsp;|&nbsp; **CWE:** CWE-284 (Improper Access Control)
+<Accordion title="exposed-database-port">
+  **Severity:** 🟡 WARN · **CVSS:** 5.3 · **CWE:** [CWE-284](https://cwe.mitre.org/data/definitions/284.html)
 
-  **What it catches:** `docker-compose.yml` files that publish database ports to the host interface using a `ports:` mapping (e.g. `"5432:5432"`). When deployed on a VPS or cloud instance with a public IP, this makes your database directly reachable from the internet — with only the database's own authentication standing between it and an attacker.
+  Detects `docker-compose.yml` files that publish database ports to the host interface using a `ports:` mapping (e.g. `"5432:5432"`). When deployed on a VPS or cloud instance with a public IP, this makes your database directly reachable from the internet — with only the database's own authentication standing between it and an attacker.
 
-  **Vulnerable code:**
+  **Vulnerable:**
   ```yaml
   # ❌ Port 5432 bound to 0.0.0.0 on the host — reachable from the internet
   services:
@@ -78,7 +78,7 @@ Infrastructure misconfigurations in Docker Compose files and serverless environm
         - "3000:3000"
   ```
 
-  **Fixed code:**
+  **Fixed:**
   ```yaml
   # ✅ Remove the ports mapping — app reaches db over the internal Docker network
   services:
@@ -104,12 +104,12 @@ Infrastructure misconfigurations in Docker Compose files and serverless environm
   ```
 </Accordion>
 
-<Accordion title="serverless-fs-write — Filesystem Write in Serverless Route (WARN · No CWE)">
-  **Severity:** Warning &nbsp;|&nbsp; **CVSS:** — &nbsp;|&nbsp; **CWE:** —
+<Accordion title="serverless-fs-write">
+  **Severity:** 🟡 WARN · **CVSS:** — · **CWE:** —
 
-  **What it catches:** `fs.writeFile`, `fs.appendFile`, `fs.mkdirSync`, SQLite (`better-sqlite3`, `sqlite3`) database opens, and similar filesystem-write operations inside serverless route handlers (Next.js API routes, Vercel functions, AWS Lambda handlers, Cloudflare Workers). Serverless functions run on ephemeral containers — each invocation may land on a different instance, and the filesystem is reset on restart. Writes appear to succeed, but the data is silently lost.
+  Detects `fs.writeFile`, `fs.appendFile`, `fs.mkdirSync`, SQLite (`better-sqlite3`, `sqlite3`) database opens, and similar filesystem-write operations inside serverless route handlers (Next.js API routes, Vercel functions, AWS Lambda handlers, Cloudflare Workers). Serverless functions run on ephemeral containers — each invocation may land on a different instance, and the filesystem is reset on restart. Writes appear to succeed, but the data is silently lost.
 
-  **Vulnerable code:**
+  **Vulnerable:**
   ```js
   // ❌ Writing to the local filesystem in a Next.js API route
   import fs from 'node:fs/promises';
@@ -126,7 +126,7 @@ Infrastructure misconfigurations in Docker Compose files and serverless environm
   }
   ```
 
-  **Fixed code:**
+  **Fixed:**
   ```js
   // ✅ Persist data to an external store — never to the local filesystem
   import { put } from '@vercel/blob';           // Vercel Blob
