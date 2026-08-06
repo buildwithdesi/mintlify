@@ -1,0 +1,75 @@
+---
+title: "Suppress Vibe Audit False Positives with Inline Comments"
+sidebarTitle: "Suppressing Findings"
+description: "Silence Vibe Audit false positives with inline code comments. Use vibe-audit-ignore-next-line or vibe-audit-ignore to suppress specific rules on a line."
+---
+
+When a finding is a false positive — an intentionally public route, a known-safe pattern, or context Vibe Audit can't statically see — you can suppress it directly in your source code with a comment. No config file changes are needed, and the suppression travels with the code so it stays in effect across branches and teammates' machines.
+
+## Suppress the next line
+
+Place a `// vibe-audit-ignore-next-line <rule-id>` comment on the line immediately before the finding. This is the most common suppression pattern.
+
+```js
+// vibe-audit-ignore-next-line missing-auth
+export async function GET(req) { /* intentionally public */ }
+```
+
+## Suppress the current line
+
+Place a `// vibe-audit-ignore <rule-id>` comment at the end of the same line as the finding.
+
+```js
+const admin = createServiceRoleClient(); // vibe-audit-ignore supabase-service-key-client
+```
+
+## Suppress all rules on a line
+
+Omit the rule ID entirely to suppress every rule that would fire on that line. Use this sparingly — it hides all findings, not just the one you've reviewed.
+
+```js
+// vibe-audit-ignore
+const legacyConfig = { debug: true }; // intentional, internal tool only
+```
+
+## Suppress multiple rules
+
+Comma-separate rule IDs to silence several rules at once with a single comment.
+
+```js
+// vibe-audit-ignore-next-line exposed-secrets,high-entropy-strings
+const TEST_API_KEY = 'sk-test-abc123'; // test fixture only
+```
+
+## When to suppress vs. when to fix
+
+Not every finding warrants a code change, but suppression should always be a deliberate decision.
+
+<Steps>
+  <Step title="Suppress intentionally public routes">
+    A health-check endpoint or a public webhook receiver doesn't need authentication. Suppress `missing-auth` on these routes with a comment that explains why they're public.
+  </Step>
+  <Step title="Suppress test fixtures">
+    Hardcoded API keys in test files are expected. Suppress `exposed-secrets` or `high-entropy-strings` and note that the value is a non-production fixture.
+  </Step>
+  <Step title="Suppress known-safe patterns">
+    If your HTML escaper wraps every `innerHTML` call but Vibe Audit doesn't recognize its name, suppress the XSS finding — or, better, add the function to [`customEscapers`](/configuration/config-file#using-custom-auth-guards) so you don't need per-line suppressions.
+  </Step>
+  <Step title="Fix real vulnerabilities — never suppress them">
+    A `CRIT` finding on a production route is almost never a false positive. Investigate before suppressing, and if it turns out to be genuine, fix it instead.
+  </Step>
+</Steps>
+
+<Warning>
+  Suppressing a finding doesn't make the code safe — it removes it from the report. Only suppress findings you've reviewed and confirmed as false positives.
+</Warning>
+
+## Exclude a rule globally
+
+If a rule consistently produces false positives across your entire project rather than on a single line, use the `exclude` option in `.vibe-audit.json` instead of sprinkling suppress comments throughout your codebase. This keeps the noise out of every run without any per-file changes.
+
+```json
+{ "exclude": ["predictable-ids", "hardcoded-ip"] }
+```
+
+For path-specific exclusions — for example, disabling a rule only inside a `public/` folder — use [`disableForPaths`](/configuration/config-file#disableforpaths-patterns) in your config file instead.

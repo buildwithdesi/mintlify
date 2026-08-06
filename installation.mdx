@@ -1,0 +1,103 @@
+---
+title: "Installing Vibe Audit: npx, Global, and CI Setups"
+sidebarTitle: "Installation"
+description: "Install Vibe Audit globally with npm, run it without installing via npx, or add it to CI pipelines. Requires Node.js 18.19.0 or higher."
+---
+
+Vibe Audit gives you three ways to run it depending on how often you need it and who on your team needs access. Use a one-off `npx` call when you want to scan immediately without touching your project, install globally to call `vibeaudit` from anywhere on your machine, or add it as a project dev dependency to lock the version for your whole team and wire it into CI.
+
+## One-off scan with npx
+
+The fastest way to run Vibe Audit is with `npx` — no installation step, always pulls the latest published version, and leaves nothing behind on your system.
+
+```bash
+npx @jackdog668/vibeaudit
+```
+
+This is the recommended approach for scanning a project you don't own, auditing a GitHub repository, or running a quick check before a deployment.
+
+## Global install
+
+If you run Vibe Audit regularly, install it globally so you can invoke it as `vibeaudit` from any directory without the `npx` prefix.
+
+```bash
+npm install -g @jackdog668/vibeaudit
+```
+
+Once installed, scan any project by navigating to it and running:
+
+```bash
+vibeaudit
+```
+
+Upgrade to the latest version at any time with:
+
+```bash
+npm update -g @jackdog668/vibeaudit
+```
+
+## Project dependency
+
+Add Vibe Audit as a dev dependency to pin the version for your whole team, make it available in CI without a separate install step, and surface it through `npm run` scripts.
+
+```bash
+npm install --save-dev @jackdog668/vibeaudit
+```
+
+Then add a script to your `package.json` so every team member and your CI pipeline can run the same scan with a single command:
+
+```json
+{
+  "scripts": {
+    "security": "vibeaudit --strict"
+  }
+}
+```
+
+Run it with:
+
+```bash
+npm run security
+```
+
+The `--strict` flag causes Vibe Audit to exit with code `1` on warnings as well as critical findings, which makes CI builds fail on any security issue rather than only the most severe ones.
+
+## Requirements
+
+Before installing or running Vibe Audit, confirm your environment meets the following requirements.
+
+**Node.js version**
+
+Vibe Audit requires Node.js **18.19.0 or higher**. Check your current version with:
+
+```bash
+node --version
+```
+
+If you need to upgrade, use [nvm](https://github.com/nvm-sh/nvm) (macOS/Linux) or download the latest LTS release from [nodejs.org](https://nodejs.org).
+
+**Operating system**
+
+| Platform | Support |
+|---|---|
+| macOS | ✅ Fully supported |
+| Linux | ✅ Fully supported |
+| Windows | ⚠️ WSL (Windows Subsystem for Linux) recommended |
+
+<Note>
+  Vibe Audit has only two production dependencies: `acorn` (the JavaScript parser that powers ESLint and webpack) and `acorn-loose` (a tolerant variant for parsing AI-generated code that may contain minor syntax quirks). This minimal dependency footprint keeps the install fast and the attack surface small.
+</Note>
+
+## Verifying the install
+
+After a global install, confirm that Vibe Audit is on your `PATH` and working correctly with these two commands.
+
+```bash
+# Print the installed version number
+vibeaudit --version
+
+# List all 102 available rules with severity and description
+vibeaudit --list-rules
+```
+
+If `vibeaudit --version` prints a version number (for example, `1.3.0`) you are ready to scan.

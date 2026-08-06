@@ -1,0 +1,183 @@
+---
+title: "Auth & Authorization Rules: Detect Missing Auth and IDOR"
+sidebarTitle: "Auth & AuthZ"
+description: "5 rules covering missing authentication on API routes, IDOR vulnerabilities, plaintext password storage, client-only auth, and missing account lockout."
+---
+
+Authentication and authorization failures are the #1 cause of data breaches in AI-generated apps. Vibe coding tools are great at generating functional endpoints — but they consistently omit the access controls that should protect them. Vibe Audit's 5 auth rules detect unprotected routes, insecure ownership checks, and frontend-only auth that any user can bypass in DevTools within seconds.
+
+<Note>
+  Vibe Audit recognizes popular auth libraries (`next-auth`, `supabase auth`, `firebase auth`, `clerk`, `lucia`, `better-auth`) as valid auth guards. If you have custom guard functions (for example `requireAuthedApiFromReq`), add them to `customAuthGuards` in `.vibe-audit.json` to prevent false positives:
+
+  ```json
+  {
+    "customAuthGuards": ["requireAuthedApiFromReq", "withAdminSession"]
+  }
+  ```
+</Note>
+
+<Accordion title="missing-auth">
+  **Severity:** 🔴 CRIT · **CVSS:** 9.8 · **CWE:** [CWE-306](https://cwe.mitre.org/data/definitions/306.html)
+
+  Detects API routes, route handlers, and Server Actions that perform sensitive operations (database writes, data reads, admin actions) without any authentication check. This is the most common critical vulnerability in AI-generated backends — the AI writes the handler logic but skips the `session.user` check entirely.
+
+  **Vulnerable:**
+  ```js
+  // ❌ Next.js App Router route — no auth check, anyone can POST
+  export async function POST(req) {
+    const { title, content } = await req.json();
+    await db.post.create({ data: { title, content } });
+    return Response.json({ success: true });
+  }
+  ```
+
+  **Fixed:**
+  ```js
+  // ✅ Verify session before any data access
+  import { getServerSession } from "next-auth";
+  import { authOptions } from "@/lib/auth";
+
+  export async function POST(req) {
+    const session = await getServerSession(authOptions);
+    if (!session?.user) {
+      return Response.json({ error: "Unauthorized" }, { status: 401 });
+    }
+    const { title, content } = await req.json();
+    await db.post.create({ data: { title, content, userId: session.user.id } });
+    return Response.json({ success: true });
+  }
+  ```
+</Accordion>
+
+<Accordion title="idor-vulnerability">
+  **Severity:** 🔴 CRIT · **CVSS:** 8.6 · **CWE:** [CWE-639](https://cwe.mitre.org/data/definitions/639.html)
+
+  Detects Insecure Direct Object Reference (IDOR) patterns: routes that accept a resource ID from the request (URL params, query string, or body) and query the database with that ID directly — without verifying that the requesting user owns the resource. An attacker can enumerate IDs to access other users' data.
+
+  **Vulnerable:**
+  ```js
+  // ❌ Fetches the document for whichever ID the caller provides
+  export async function GET(req, { params }) {
+    const doc = await db.document.findUnique({
+      where: { id: params.id },
+    });
+    return Response.json(doc);
+  }
+  ```
+
+  **Fixed:**
+  ```js
+  // ✅ Scope the query to the authenticated user's data
+  import { getServerSession } from "next-auth";
+
+  export async function GET(req, { params }) {
+    const session = await getServerSession(authOptions);
+    if (!session?.user) {
+      return Response.json({ error: "Unauthorized" }, { status: 401 });
+    }
+    const doc = await db.document.findFirst({
+      where: { id: params.id, userId: session.user.id }, // ownership check
+    });
+    if (!doc) return Response.json({ error: "Not found" }, { status: 404 });
+    return Response.json(doc);
+  }
+  ```
+</Accordion>
+
+<Accordion title="plaintext-passwords">
+  **Severity:** 🔴 CRIT · **CVSS:** 7.5 · **CWE:** [CWE-256](https://cwe.mitre.org/data/definitions/256.html)
+
+  Detects passwords stored or compared as plain text, or hashed with broken algorithms like MD5 or SHA-1. If the database is ever breached, plaintext or weakly hashed passwords give attackers immediate access to all accounts — and to every other service where users reused the same password.
+
+  **Vulnerable:**
+  ```js
+  // ❌ Storing password as-is, or with a broken hash
+  await db.user.create({
+    data: {
+      email,
+      password: req.body.password,                    // plaintext
+      // password: md5(req.body.password),            // broken hash
+    },
+  });
+  ```
+
+  **Fixed:**
+  ```js
+  // ✅ Hash with bcrypt (cost factor ≥ 12) before storing
+  import bcrypt from "bcryptjs";
+
+  const passwordHash = await bcrypt.hash(req.body.password, 12);
+  await db.user.create({ data: { email, passwordHash } });
+
+  // Verification
+  const valid = await bcrypt.compare(req.body.password, user.passwordHash);
+  ```
+</Accordion>
+
+<Accordion title="client-only-auth">
+  **Severity:** 🟡 WARN · **CVSS:** 6.5 · **CWE:** [CWE-602](https://cwe.mitre.org/data/definitions/602.html)
+
+  Flags authentication logic that lives only in client-side code — conditional rendering, route guards in React, or `isAdmin` checks in the browser. Client-side auth is a UX convenience, not a security control. Any user can remove the condition in DevTools, call your API endpoints directly, or modify the JavaScript bundle.
+
+  **Vulnerable:**
+  ```jsx
+  // ❌ Admin panel guarded only in the UI — API is still open
+  export default function AdminPage() {
+    const { user } = useAuth();
+    if (!user?.isAdmin) return <p>Access denied</p>;  // client-only guard
+    return <AdminDashboard />;  // but /api/admin/* has no server-side check
+  }
+  ```
+
+  **Fixed:**
+  ```js
+  // ✅ Server-side check in every API route that admin actions call
+  export async function DELETE(req, { params }) {
+    const session = await getServerSession(authOptions);
+    if (session?.user?.role !== "admin") {
+      return Response.json({ error: "Forbidden" }, { status: 403 });
+    }
+    await db.user.delete({ where: { id: params.id } });
+    return Response.json({ success: true });
+  }
+  ```
+</Accordion>
+
+<Accordion title="no-account-lockout">
+  **Severity:** 🟡 WARN · **CVSS:** 5.3 · **CWE:** [CWE-307](https://cwe.mitre.org/data/definitions/307.html)
+
+  Detects login endpoints that accept unlimited attempts with no rate limiting, lockout, or CAPTCHA. Without brute-force protection, attackers can try thousands of password combinations per second against any account.
+
+  **Vulnerable:**
+  ```js
+  // ❌ Login route with no rate limiting or lockout
+  export async function POST(req) {
+    const { email, password } = await req.json();
+    const user = await db.user.findUnique({ where: { email } });
+    const valid = user && await bcrypt.compare(password, user.passwordHash);
+    if (!valid) return Response.json({ error: "Invalid credentials" }, { status: 401 });
+    // Issue session...
+  }
+  ```
+
+  **Fixed:**
+  ```js
+  // ✅ Apply rate limiting per IP and per account
+  import { Ratelimit } from "@upstash/ratelimit";
+  import { Redis } from "@upstash/redis";
+
+  const ratelimit = new Ratelimit({
+    redis: Redis.fromEnv(),
+    limiter: Ratelimit.slidingWindow(5, "15 m"), // 5 attempts per 15 minutes
+  });
+
+  export async function POST(req) {
+    const ip = req.headers.get("x-forwarded-for") ?? "anonymous";
+    const { success } = await ratelimit.limit(ip);
+    if (!success) {
+      return Response.json({ error: "Too many attempts" }, { status: 429 });
+    }
+    // ...rest of login logic
+  }
+  ```
+</Accordion>

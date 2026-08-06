@@ -1,0 +1,342 @@
+---
+title: "Accessibility and Performance Rules: WCAG and Scale Checks"
+sidebarTitle: "A11y & Performance"
+description: "9 rules covering WCAG Level A accessibility requirements and scale/performance issues like N+1 queries, sequential await, and DB client per request."
+---
+
+Vibe Audit includes 6 WCAG Level A accessibility rules and 3 performance rules that catch issues which cause legal exposure and "\$50k server bills" respectively. These rules carry no CWE IDs — they're quality and compliance checks, not security vulnerabilities. Accessibility findings surface a WCAG success criterion instead of a CVE; performance findings are quality checks with no security taxonomy. Both categories are surfaced in all output formats, including the HTML report's interactive findings table.
+
+---
+
+## Accessibility (WCAG Level A)
+
+The 6 accessibility rules below correspond to the Level A conformance checks that automated accessibility scanners — axe, WAVE, PowerMapper — run and that legal teams cite in accessibility complaints. WCAG Level A is the baseline: failing these is failing the floor, not the ceiling. Static analysis catches structural issues at authoring time; pair it with runtime tooling to verify the full screen-reader experience.
+
+<Accordion title="a11y-img-no-alt — Images Without Alt Text (WCAG 1.1.1 Level A)">
+  **Criterion:** WCAG 1.1.1 — Non-text Content (Level A)
+
+  **What it catches:** `<img>` elements and `next/image` components that have no `alt` attribute. Screen readers announce images by filename when `alt` is absent, producing nonsensical output for keyboard-only and blind users. Search engines also use `alt` text for image indexing.
+
+  **Vulnerable code:**
+  ```jsx
+  {/* ❌ No alt attribute */}
+  <img src="/hero.jpg" className="hero-image" />
+
+  {/* ❌ next/image with no alt */}
+  import Image from 'next/image';
+  <Image src="/logo.png" width={120} height={40} />
+  ```
+
+  **Fixed code:**
+  ```jsx
+  {/* ✅ Descriptive alt for meaningful images */}
+  <img src="/hero.jpg" alt="A developer typing code at a standing desk" />
+
+  {/* ✅ Empty alt for decorative images — tells screen readers to skip it */}
+  <img src="/divider.svg" alt="" role="presentation" />
+
+  {/* ✅ next/image with descriptive alt */}
+  import Image from 'next/image';
+  <Image src="/logo.png" width={120} height={40} alt="Vibe Audit logo" />
+  ```
+</Accordion>
+
+<Accordion title="a11y-form-no-label — Inputs Without Labels (WCAG 1.3.1 Level A)">
+  **Criterion:** WCAG 1.3.1 — Info and Relationships (Level A)
+
+  **What it catches:** `<input>`, `<textarea>`, and `<select>` elements that have no associated `<label>` element (matched by `for`/`id` or wrapping) and no `aria-label` or `aria-labelledby` attribute. Screen readers cannot announce what the field is for, making forms unusable for blind users.
+
+  **Vulnerable code:**
+  ```jsx
+  {/* ❌ Placeholder text is not a label */}
+  <input type="email" placeholder="Enter your email" />
+
+  {/* ❌ Visual label with no programmatic association */}
+  <span>Email</span>
+  <input type="email" />
+  ```
+
+  **Fixed code:**
+  ```jsx
+  {/* ✅ Explicit label associated by id */}
+  <label htmlFor="email">Email address</label>
+  <input type="email" id="email" placeholder="you@example.com" />
+
+  {/* ✅ Wrapping label — no id needed */}
+  <label>
+    Email address
+    <input type="email" placeholder="you@example.com" />
+  </label>
+
+  {/* ✅ aria-label for icon-only inputs */}
+  <input type="search" aria-label="Search products" />
+  ```
+</Accordion>
+
+<Accordion title="a11y-no-lang — HTML Element Without lang Attribute (WCAG 3.1.1 Level A)">
+  **Criterion:** WCAG 3.1.1 — Language of Page (Level A)
+
+  **What it catches:** `<html>` elements with no `lang` attribute. Screen readers use `lang` to select the correct speech synthesizer voice and pronunciation rules. Without it, text may be read with entirely the wrong accent or language, rendering content unintelligible.
+
+  **Vulnerable code:**
+  ```html
+  <!-- ❌ No lang attribute -->
+  <!DOCTYPE html>
+  <html>
+    <head><title>My App</title></head>
+    <body>...</body>
+  </html>
+  ```
+
+  **Fixed code:**
+  ```html
+  <!-- ✅ lang set to the primary language of the page -->
+  <!DOCTYPE html>
+  <html lang="en">
+    <head><title>My App</title></head>
+    <body>...</body>
+  </html>
+  ```
+
+  In Next.js App Router, set `lang` in your root `layout.tsx`:
+  ```tsx
+  export default function RootLayout({ children }: { children: React.ReactNode }) {
+    return (
+      <html lang="en">
+        <body>{children}</body>
+      </html>
+    );
+  }
+  ```
+</Accordion>
+
+<Accordion title="a11y-button-no-name — Buttons Without Accessible Names (WCAG 4.1.2 Level A)">
+  **Criterion:** WCAG 4.1.2 — Name, Role, Value (Level A)
+
+  **What it catches:** `<button>` elements that contain no visible text and have no `aria-label` or `aria-labelledby`. Icon-only buttons are the most common culprit. Screen readers announce these as "button" with no context, leaving keyboard users unable to know what the button does.
+
+  **Vulnerable code:**
+  ```jsx
+  {/* ❌ Icon-only button with no accessible name */}
+  <button onClick={handleDelete}>
+    <TrashIcon />
+  </button>
+
+  {/* ❌ Empty button */}
+  <button className="close" onClick={onClose} />
+  ```
+
+  **Fixed code:**
+  ```jsx
+  {/* ✅ aria-label describes the action */}
+  <button onClick={handleDelete} aria-label="Delete item">
+    <TrashIcon aria-hidden="true" />
+  </button>
+
+  {/* ✅ Visually hidden text for screen readers */}
+  <button onClick={onClose}>
+    <XIcon aria-hidden="true" />
+    <span className="sr-only">Close dialog</span>
+  </button>
+  ```
+</Accordion>
+
+<Accordion title="a11y-positive-tabindex — tabindex Greater Than Zero (WCAG 2.4.3 Level A)">
+  **Criterion:** WCAG 2.4.3 — Focus Order (Level A)
+
+  **What it catches:** Elements with a `tabindex` value greater than 0 (e.g. `tabindex="1"`, `tabindex="2"`). Positive `tabindex` values override the natural DOM tab order, creating a confusing and unpredictable keyboard navigation experience. Users pressing Tab will jump around the page in an order that bears no relation to the visual layout.
+
+  **Vulnerable code:**
+  ```jsx
+  {/* ❌ Positive tabindex values create an out-of-order tab sequence */}
+  <button tabIndex={3}>Submit</button>
+  <input tabIndex={1} type="text" />
+  <a tabIndex={2} href="/docs">Docs</a>
+  ```
+
+  **Fixed code:**
+  ```jsx
+  {/* ✅ Let the DOM order determine tab sequence */}
+  <input type="text" />
+  <a href="/docs">Docs</a>
+  <button>Submit</button>
+
+  {/* ✅ tabindex="0" makes a non-interactive element focusable without disrupting order */}
+  <div role="button" tabIndex={0} onClick={handleClick} onKeyDown={handleKeyDown}>
+    Custom interactive element
+  </div>
+
+  {/* ✅ tabindex="-1" removes from tab order but keeps programmatic focus possible */}
+  <div ref={dialogRef} tabIndex={-1} role="dialog">...</div>
+  ```
+</Accordion>
+
+<Accordion title="a11y-click-no-keyboard — onClick Without Keyboard Handler (WCAG 2.1.1 Level A)">
+  **Criterion:** WCAG 2.1.1 — Keyboard (Level A)
+
+  **What it catches:** `onClick` event handlers attached to non-interactive elements (`<div>`, `<span>`, `<li>`, `<p>`, etc.) with no corresponding `onKeyDown`, `onKeyUp`, or `onKeyPress` handler. Mouse users can click; keyboard-only users cannot interact at all.
+
+  **Vulnerable code:**
+  ```jsx
+  {/* ❌ Clickable div with no keyboard equivalent */}
+  <div onClick={handleSelect} className="option-card">
+    Choose this plan
+  </div>
+
+  {/* ❌ Clickable list item — not keyboard accessible */}
+  <li onClick={() => navigate('/profile')}>Profile</li>
+  ```
+
+  **Fixed code:**
+  ```jsx
+  {/* ✅ Use a semantic element that is keyboard accessible by default */}
+  <button onClick={handleSelect} className="option-card">
+    Choose this plan
+  </button>
+
+  {/* ✅ If you must use a div, add role, tabIndex, and keyboard handler */}
+  <div
+    role="button"
+    tabIndex={0}
+    onClick={handleSelect}
+    onKeyDown={(e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        handleSelect();
+      }
+    }}
+    className="option-card"
+  >
+    Choose this plan
+  </div>
+  ```
+</Accordion>
+
+---
+
+## Scale / Performance
+
+The three performance rules below are the patterns behind runaway cloud bills and degraded user experience at scale. They are quality checks — not security vulnerabilities — so they carry no CWE ID or CVSS score. They appear in all output formats and count toward your total finding tally.
+
+<Accordion title="perf-n-plus-one — N+1 Query Pattern">
+  **Severity:** Warning
+
+  **What it catches:** A database query inside a `.map()`, `.forEach()`, or any loop body. For every item in the array, you make a separate round-trip to the database. At 10 items this is annoying; at 1,000 items it takes down your database.
+
+  **Vulnerable code:**
+  ```js
+  // ❌ N+1: one query per post
+  const posts = await db.post.findMany();
+
+  const postsWithAuthors = await Promise.all(
+    posts.map(async (post) => {
+      const author = await db.user.findUnique({ where: { id: post.authorId } }); // ← N queries
+      return { ...post, author };
+    }),
+  );
+  ```
+
+  **Fixed code:**
+  ```js
+  // ✅ One query with a relation — Prisma handles the JOIN
+  const postsWithAuthors = await db.post.findMany({
+    include: { author: true },
+  });
+
+  // ✅ Alternative: batch fetch with an IN query
+  const posts = await db.post.findMany();
+  const authorIds = [...new Set(posts.map((p) => p.authorId))];
+  const authors = await db.user.findMany({ where: { id: { in: authorIds } } });
+  const authorMap = new Map(authors.map((a) => [a.id, a]));
+  const result = posts.map((p) => ({ ...p, author: authorMap.get(p.authorId) }));
+  ```
+</Accordion>
+
+<Accordion title="perf-no-await-parallel — Sequential await in a Loop">
+  **Severity:** Warning
+
+  **What it catches:** `await` expressions inside a `for` loop (or chained `.then()` inside `.forEach()`) where the operations are independent and could run in parallel. Sequential awaits serialize work that could complete concurrently, multiplying total latency by the number of iterations.
+
+  **Vulnerable code:**
+  ```js
+  // ❌ Sequential — total time = sum of all individual times
+  const results = [];
+  for (const userId of userIds) {
+    const user = await fetchUser(userId);   // waits for each before starting next
+    results.push(user);
+  }
+
+  // ❌ Also sequential — forEach doesn't await the callback
+  const processed = [];
+  userIds.forEach(async (id) => {
+    const data = await processUser(id);
+    processed.push(data);
+  });
+  ```
+
+  **Fixed code:**
+  ```js
+  // ✅ Parallel — all fetches start at once, total time ≈ slowest single fetch
+  const results = await Promise.all(userIds.map((id) => fetchUser(id)));
+
+  // ✅ With concurrency control to avoid overwhelming the database
+  import pLimit from 'p-limit';
+  const limit = pLimit(5); // max 5 concurrent
+  const results = await Promise.all(userIds.map((id) => limit(() => fetchUser(id))));
+  ```
+</Accordion>
+
+<Accordion title="perf-db-client-per-request — DB Client Created Per Request">
+  **Severity:** Warning
+
+  **What it catches:** Instantiation of a pooled database client (`new PrismaClient()`, `new Pool()` from `pg`, `new MongoClient()`, etc.) inside a route handler or serverless function body. Each request creates a new connection pool, exhausting available database connections under any real load.
+
+  **Vulnerable code:**
+  ```js
+  // ❌ New PrismaClient per request — creates a new connection pool every time
+  export async function GET(req) {
+    const db = new PrismaClient();          // ← inside the handler
+    const users = await db.user.findMany();
+    return Response.json(users);
+  }
+
+  // ❌ Same problem with pg Pool
+  app.get('/users', async (req, res) => {
+    const pool = new Pool({ connectionString: process.env.DATABASE_URL }); // ← per request
+    const { rows } = await pool.query('SELECT * FROM users');
+    res.json(rows);
+  });
+  ```
+
+  **Fixed code:**
+  ```js
+  // ✅ Singleton — created once at module load, reused across all requests
+  // lib/db.js
+  import { PrismaClient } from '@prisma/client';
+
+  const globalForPrisma = globalThis;
+  export const db =
+    globalForPrisma.prisma ??
+    new PrismaClient({ log: process.env.NODE_ENV === 'development' ? ['query'] : [] });
+
+  if (process.env.NODE_ENV !== 'production') globalForPrisma.prisma = db;
+
+  // route.js
+  import { db } from '@/lib/db';
+
+  export async function GET() {
+    const users = await db.user.findMany();
+    return Response.json(users);
+  }
+  ```
+</Accordion>
+
+---
+
+## Observability
+
+The `no-error-monitoring` rule is an **INFO**-level finding with no CWE ID. It detects web applications that have no error monitoring service configured — no Sentry, Rollbar, Bugsnag, Datadog, or equivalent. Without error monitoring, production exceptions fail silently: users see broken pages, but you see nothing. The rule looks for telltale initialization calls (`Sentry.init`, `Bugsnag.start`, etc.) and flags projects where none are present.
+
+<Tip>
+  Pair the accessibility rules with **axe-core** or a browser extension (axe DevTools, WAVE) for a complete picture — static analysis catches structural issues, but runtime testing verifies screen-reader experience. A passing static scan is necessary but not sufficient for WCAG conformance.
+</Tip>

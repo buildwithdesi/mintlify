@@ -1,0 +1,153 @@
+---
+title: "Infrastructure Rules: Docker, Databases, and Serverless"
+sidebarTitle: "Infrastructure"
+description: "3 rules covering Docker containers running as root, database ports exposed to the host, and filesystem writes in serverless environments that silently lose data."
+---
+
+Infrastructure misconfigurations in Docker Compose files and serverless environments can silently lose data or expose your database to the internet. These 3 rules catch the most common deployment mistakes in AI-generated projects — patterns that AI coding tools reproduce faithfully from tutorials that were never intended for production use. Each rule maps directly to a misconfiguration that is trivially introduced and non-trivially debugged in production.
+
+<Note>
+  **serverless-fs-write carries no CWE** — it's a reliability issue, not a security weakness. Writes to the filesystem in serverless functions (Lambda, Vercel Edge, Cloudflare Workers) are silently discarded when the container restarts. Your code succeeds, your data disappears, and no error is raised.
+</Note>
+
+## Rules
+
+<Accordion title="docker-root-user — Container Running as Root (WARN · CVSS 6.5 · CWE-250)">
+  **Severity:** Warning &nbsp;|&nbsp; **CVSS:** 6.5 &nbsp;|&nbsp; **CWE:** CWE-250 (Execution with Unnecessary Privileges)
+
+  **What it catches:** Dockerfiles that do not include a `USER` directive, meaning the container process runs as `root` (UID 0). If an attacker exploits a vulnerability in your application, they immediately have root access inside the container — and any container escape vulnerability gives them root on the host.
+
+  **Vulnerable code:**
+  ```dockerfile
+  # ❌ No USER directive — process runs as root
+  FROM node:20-alpine
+
+  WORKDIR /app
+  COPY package*.json ./
+  RUN npm ci --omit=dev
+  COPY . .
+
+  EXPOSE 3000
+  CMD ["node", "server.js"]
+  ```
+
+  **Fixed code:**
+  ```dockerfile
+  # ✅ Create a non-root user and switch to it before running the app
+  FROM node:20-alpine
+
+  WORKDIR /app
+  COPY package*.json ./
+  RUN npm ci --omit=dev
+  COPY . .
+
+  # Create a dedicated user with no shell and no home directory
+  RUN addgroup -S appgroup && adduser -S appuser -G appgroup
+  USER appuser
+
+  EXPOSE 3000
+  CMD ["node", "server.js"]
+  ```
+
+  <Tip>
+    Use the `node:20-alpine` base image's built-in `node` user if you don't need a custom one: `USER node`. It's already present in all official Node.js images and has no special privileges.
+  </Tip>
+</Accordion>
+
+<Accordion title="exposed-database-port — Database Port Bound to Host (WARN · CVSS 5.3 · CWE-284)">
+  **Severity:** Warning &nbsp;|&nbsp; **CVSS:** 5.3 &nbsp;|&nbsp; **CWE:** CWE-284 (Improper Access Control)
+
+  **What it catches:** `docker-compose.yml` files that publish database ports to the host interface using a `ports:` mapping (e.g. `"5432:5432"`). When deployed on a VPS or cloud instance with a public IP, this makes your database directly reachable from the internet — with only the database's own authentication standing between it and an attacker.
+
+  **Vulnerable code:**
+  ```yaml
+  # ❌ Port 5432 bound to 0.0.0.0 on the host — reachable from the internet
+  services:
+    db:
+      image: postgres:16
+      environment:
+        POSTGRES_PASSWORD: ${DB_PASSWORD}
+      ports:
+        - "5432:5432"   # host:container — exposes to all interfaces
+
+    app:
+      build: .
+      environment:
+        DATABASE_URL: postgres://postgres:${DB_PASSWORD}@db:5432/myapp
+      ports:
+        - "3000:3000"
+  ```
+
+  **Fixed code:**
+  ```yaml
+  # ✅ Remove the ports mapping — app reaches db over the internal Docker network
+  services:
+    db:
+      image: postgres:16
+      environment:
+        POSTGRES_PASSWORD: ${DB_PASSWORD}
+      # No ports: mapping — not reachable outside the compose network
+
+    app:
+      build: .
+      environment:
+        DATABASE_URL: postgres://postgres:${DB_PASSWORD}@db:5432/myapp
+      ports:
+        - "3000:3000"   # Only the app is exposed, not the database
+  ```
+
+  If you need to connect to the database from your local machine during development, bind to `127.0.0.1` explicitly — never `0.0.0.0`:
+
+  ```yaml
+  ports:
+    - "127.0.0.1:5432:5432"   # ✅ localhost only, not internet-exposed
+  ```
+</Accordion>
+
+<Accordion title="serverless-fs-write — Filesystem Write in Serverless Route (WARN · No CWE)">
+  **Severity:** Warning &nbsp;|&nbsp; **CVSS:** — &nbsp;|&nbsp; **CWE:** —
+
+  **What it catches:** `fs.writeFile`, `fs.appendFile`, `fs.mkdirSync`, SQLite (`better-sqlite3`, `sqlite3`) database opens, and similar filesystem-write operations inside serverless route handlers (Next.js API routes, Vercel functions, AWS Lambda handlers, Cloudflare Workers). Serverless functions run on ephemeral containers — each invocation may land on a different instance, and the filesystem is reset on restart. Writes appear to succeed, but the data is silently lost.
+
+  **Vulnerable code:**
+  ```js
+  // ❌ Writing to the local filesystem in a Next.js API route
+  import fs from 'node:fs/promises';
+  import path from 'node:path';
+
+  export async function POST(req) {
+    const { userId, data } = await req.json();
+
+    // This write "works" in dev, but is silently lost in production
+    const filePath = path.join(process.cwd(), 'data', `${userId}.json`);
+    await fs.writeFile(filePath, JSON.stringify(data));
+
+    return Response.json({ ok: true });
+  }
+  ```
+
+  **Fixed code:**
+  ```js
+  // ✅ Persist data to an external store — never to the local filesystem
+  import { put } from '@vercel/blob';           // Vercel Blob
+  // — or —
+  import { S3Client, PutObjectCommand } from '@aws-sdk/client-s3'; // S3
+  // — or — write to your database (Postgres, Supabase, PlanetScale, etc.)
+
+  export async function POST(req) {
+    const { userId, data } = await req.json();
+
+    // Vercel Blob example
+    const blob = await put(`data/${userId}.json`, JSON.stringify(data), {
+      access: 'private',
+      contentType: 'application/json',
+    });
+
+    return Response.json({ ok: true, url: blob.url });
+  }
+  ```
+
+  <Note>
+    The `/tmp` directory is technically writable in Lambda and some Vercel runtimes, but it is **not** shared across instances and is wiped between cold starts. Use it only for ephemeral processing (e.g. unzipping an archive to parse it) — never for data you intend to read back later.
+  </Note>
+</Accordion>

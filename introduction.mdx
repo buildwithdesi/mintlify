@@ -1,0 +1,64 @@
+---
+title: "Vibe Audit: Security Scanner for AI-Generated Code"
+sidebarTitle: "Introduction"
+description: "Vibe Audit finds security vulnerabilities that AI coding tools leave behind — exposed API keys, missing auth, SQL injection, and more — with zero configuration."
+---
+
+AI coding tools are remarkably good at generating working code. But working and secure are not the same thing. Every day, developers ship vibe-coded apps with API keys hardcoded in source files, Supabase tables that lack Row Level Security, API routes with zero authentication, and user input piped straight into SQL queries or LLM prompts. Vibe Audit finds these vulnerabilities in seconds and tells you exactly how to fix them — with plain-English explanations and ready-to-use prompts for the AI tool you already work in.
+
+## What Vibe Audit catches
+
+### Exposed secrets & credentials
+
+Vibe Audit scans for API keys, tokens, private keys, and hardcoded passwords anywhere in your source code. It also detects secrets leaked through environment variable prefixes (`VITE_`, `NEXT_PUBLIC_`, `REACT_APP_`) that expose server-side values to the browser bundle, secrets stored in `localStorage` or `sessionStorage`, and `.env` files missing from `.gitignore`. Use `--deep` to extend the scan into your git history and catch secrets that were committed and later deleted.
+
+### Missing authentication
+
+Unprotected API routes, Next.js Server Actions with no auth check, and middleware matchers that leave entire route trees exposed are among the highest-severity findings Vibe Audit surfaces. It understands the Next.js App Router context — a file importing React is not automatically treated as a client component — so you get accurate results, not noise.
+
+### Injection vulnerabilities
+
+Vibe Audit detects SQL injection from string concatenation and template literals, NoSQL injection via MongoDB `$where` operators, command injection in `exec()`/`spawn()` calls built from user input, prompt injection where unsanitized user content is interpolated into LLM calls, path traversal in file operations, and server-side template injection (SSTI) that can lead to remote code execution.
+
+### Framework-specific issues
+
+Vibe Audit includes rules purpose-built for the tools that AI code generators reach for most:
+
+- **Next.js** — Server Action exposure, middleware bypass, API routes accepting all HTTP methods, `NEXT_PUBLIC_` secret leaks
+- **Supabase** — missing Row Level Security, `service_role` key used in client code, anon key misuse, public storage buckets
+- **Firebase** — Admin SDK imported into the browser bundle, Firestore/Storage rules set to `allow read, write: if true`
+- **Vercel & Netlify** — insecure deployment config, open redirect patterns in Netlify redirects
+
+### AI & payment security
+
+AI-generated code that integrates payment processing or calls LLM APIs introduces a class of vulnerabilities that traditional scanners miss entirely. Vibe Audit checks for payment amounts read from the client instead of the server, Stripe webhooks accepted without signature verification, AI API calls with no token or spend limit (a common source of surprise cloud bills), and LLM outputs used unsanitized in `eval()`, `innerHTML`, or database queries.
+
+### Infrastructure misconfigurations
+
+Vibe Audit flags Dockerfiles running containers as `root`, database ports exposed to the host in Docker Compose files, and serverless routes that write to the filesystem — where data is silently lost when the function container is recycled.
+
+### Accessibility and performance
+
+Beyond security, Vibe Audit checks for WCAG Level A violations (missing `alt` text, unlabelled form inputs, missing `lang` attributes) and common performance anti-patterns such as N+1 database queries, sequential `await` calls that should run in parallel with `Promise.all`, and pooled DB clients instantiated per-request.
+
+## Industry-standard metadata
+
+Every security finding Vibe Audit surfaces includes three pieces of industry-standard metadata so you can triage and communicate findings with confidence:
+
+- **CWE ID** — the Common Weakness Enumeration identifier for the vulnerability class
+- **CVSS v3.1 score** — a numeric severity score from 0 to 10 following the Common Vulnerability Scoring System v3.1 base metric formula
+- **OWASP Top 10 (2021) category** — the relevant entry in the OWASP Top 10 list
+
+Accessibility findings carry a WCAG success criterion instead. Scale and performance findings are quality checks and carry no security taxonomy.
+
+## AST-powered analysis
+
+The highest-impact rules in Vibe Audit — including IDOR detection, mass assignment, missing authentication, and N+1 query detection — use [Acorn](https://github.com/acornjs/acorn) to parse your code into an Abstract Syntax Tree (AST) and analyze it at the function level. This means Vibe Audit can distinguish between "this specific function checks ownership before querying" and "some other function in the same file does" — a distinction that regex-based scanners cannot make. Vibe Audit also uses `acorn-loose` for tolerant parsing, so it handles the slightly-off syntax that AI code generators occasionally produce without false negatives.
+
+## Fix prompts included
+
+Every finding Vibe Audit reports ships with a copy-paste fix prompt that you can drop directly into your AI coding tool of choice. Prompts include platform-specific notes accounting for each tool's file access model and capabilities. Supported platforms include Claude Code, Cursor, Windsurf, Firebase Studio, Replit, Lovable, Google AI Studio, Base44, Bolt, v0, and Canva Code. Run `--fix` to see prompts in the terminal and save them to `VIBE-AUDIT-FIXES.md`, or use `--format markdown` to embed them in a shareable document or pull request.
+
+<Note>
+  Vibe Audit passes its own security checks in strict mode — it audits itself with every release. Run `npm run audit:self` in the repository to see the scan results firsthand.
+</Note>

@@ -1,47 +1,91 @@
 ---
-title: "Quickstart"
-description: "Begin with a guide on the fastest path to a successful outcome"
+title: "Get Started with Vibe Audit in Under 60 Seconds"
+sidebarTitle: "Quickstart"
+description: "Run your first Vibe Audit security scan with a single npx command. No installation, no config, no API key — just point it at your project."
 ---
 
-Describe how someone begins using your product. What is the first thing they need to do? Are there any prerequisites?
-
-A quickstart should take someone from zero to using your product. They'll get a quick win and a sense of what they can accomplish.
-
-## Prerequisites
-
-Before you begin, you must have:
-
-- Requirement one (for example, Node.js 18+, a free account, an API key)
-- Requirement two (for example, a compatible device, a compatible browser, a compatible operating system)
-
-## Get started
+Vibe Audit requires no installation, no configuration file, and no API key. A single `npx` command fetches the latest version and scans your project immediately. You will have your first security report in under a minute.
 
 <Steps>
-  <Step title="Install">
-    Describe how to install your product or sign up.
+  <Step title="Scan your project">
+    Navigate to your project directory and run the following command. Vibe Audit automatically scans the current directory, discovers all JavaScript and TypeScript files, and applies all 102 rules.
 
     ```bash
-    npm install your-package
+    npx @jackdog668/vibeaudit
+    ```
+
+    To scan a specific path instead, pass it as the first argument:
+
+    ```bash
+    npx @jackdog668/vibeaudit ./my-app
     ```
   </Step>
-  <Step title="Configure">
-    Describe any setup or configuration needed before first use.
 
-    ```bash
-    your-cli init
-    ```
+  <Step title="Read the report">
+    Vibe Audit prints a structured terminal report when the scan completes. Here is what each part means:
+
+    - **Security grade** — an A–F letter grade summarising the overall risk level of the scanned codebase
+    - **Per-file counts** — how many findings were detected in each scanned file
+    - **Severity labels** — each finding is tagged 🔴 **CRIT**, 🟡 **WARN**, or ⚪ **INFO** based on its CVSS score
+    - **CVSS scores** — the numeric v3.1 base score for every security finding, so you can prioritise by actual risk
+    - **Colored severity bar** — a visual summary of the finding distribution across severity levels
+
+    Every security finding also shows its CWE ID, OWASP Top 10 category, a plain-English explanation of the vulnerability, and a copy-paste fix prompt for your AI coding tool.
   </Step>
-  <Step title="Run it">
-    Show the first thing a user does to see it working.
+
+  <Step title="Fix the findings">
+    You have two fast paths to remediation.
+
+    **Option A — Copy-paste fix prompts.** Run with `--fix` to print a tailored fix prompt for every finding directly in the terminal, and save them all to `VIBE-AUDIT-FIXES.md` in your working directory. Paste any prompt straight into Claude Code, Cursor, Lovable, Replit, Firebase Studio, or any other AI coding tool.
 
     ```bash
-    your-cli start
+    npx @jackdog668/vibeaudit --fix
+    ```
+
+    **Option B — Interactive HTML report.** Generate a self-contained HTML report with an A–F security grade, CVSS distribution chart, OWASP Top 10 coverage grid, searchable findings table, one-click fix-prompt copy, dark mode, and PDF export.
+
+    ```bash
+    npx @jackdog668/vibeaudit --format html > audit-report.html
     ```
   </Step>
 </Steps>
 
-<Tip>
-  Give people a way to get help. This could be a link to a support page, a chat with a customer support agent, or a forum for your product.
+## Other targets you can scan
 
-  Example: Need help? Reach out to us at [support@yourcompany.com](mailto:support@yourcompany.com).
+Vibe Audit accepts a local directory path, a GitHub `owner/repo` shorthand, or a full GitHub URL — no cloning required for remote repos.
+
+```bash
+# Audit a specific local path
+npx @jackdog668/vibeaudit ./my-app
+
+# Audit a GitHub repo directly via the GitHub API — no clone needed
+npx @jackdog668/vibeaudit owner/repo
+
+# Full GitHub URL also works
+npx @jackdog668/vibeaudit https://github.com/owner/repo
+```
+
+<Tip>
+  Add `--deep` to also scan your git history for secrets that were committed and later deleted. This catches credentials that are no longer in your working tree but are still visible in the repository history.
+
+  ```bash
+  npx @jackdog668/vibeaudit --deep
+  ```
 </Tip>
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="CLI Reference" icon="terminal" href="/usage/cli-reference">
+    See every flag and option — `--strict`, `--rules`, `--exclude`, `--skip-sca`, and more.
+  </Card>
+  <Card title="Output Formats" icon="file-export" href="/usage/output-formats">
+    Learn about terminal, HTML, Markdown, and JSON output and when to use each.
+  </Card>
+  <Card title="Security Rules" icon="shield" href="/rules/overview">
+    Browse all 102 rules with CWE IDs, CVSS scores, and descriptions.
+  </Card>
+  <Card title="Configuration" icon="sliders" href="/configuration">
+    Customise Vibe Audit with a `.vibe-audit.json` config file in your project root.
+  </Card>
+</CardGroup>

@@ -1,0 +1,70 @@
+---
+title: "Vibe Audit Programmatic API: Use in Node.js Projects"
+sidebarTitle: "Overview"
+description: "Vibe Audit exposes a programmatic Node.js API for running security scans from your own code. Import the audit() function and integrate it into any Node.js script or tool."
+---
+
+Beyond the CLI, Vibe Audit exports a programmatic `audit()` function you can call from Node.js scripts, custom tooling, or CI orchestration code. It returns the same findings the CLI produces, as structured objects — so you can filter, transform, and act on them programmatically without parsing terminal output or JSON from stdout. Every finding carries the same CWE ID, CVSS score, severity, and file location you see in the CLI.
+
+## Installation
+
+Install the package as a dependency in your project:
+
+```bash
+npm install @jackdog668/vibeaudit
+```
+
+## Basic usage
+
+Call `audit()` with a path to the project root and an options object. It returns a Promise that resolves to `{ findings, exitCode }`:
+
+```js
+import { audit } from '@jackdog668/vibeaudit';
+
+const { findings, exitCode } = await audit('/path/to/project', {
+  format: 'json',
+  strict: true,
+});
+
+console.log(`Found ${findings.length} issues`);
+```
+
+## Working with findings
+
+The `findings` array is sorted by severity (criticals first, then warnings, then info). Filter it by severity to prioritize what you act on:
+
+```js
+const criticals = findings.filter(f => f.severity === 'critical');
+const warnings  = findings.filter(f => f.severity === 'warning');
+
+for (const finding of criticals) {
+  console.log(`[${finding.ruleId}] ${finding.message} — ${finding.file}:${finding.line}`);
+  console.log(`CWE: ${finding.cweId}, CVSS: ${finding.cvssScore}`);
+}
+```
+
+You can also group findings by rule ID, file, or OWASP category for custom reporting:
+
+```js
+// Group by file for a per-file summary
+const byFile = Map.groupBy(findings, (f) => f.file);
+
+for (const [file, fileFindings] of byFile) {
+  const critCount = fileFindings.filter(f => f.severity === 'critical').length;
+  console.log(`${file}: ${fileFindings.length} findings (${critCount} critical)`);
+}
+```
+
+## Requirements
+
+- **Node.js >= 18.19.0** — the package uses `performance.now()` and other modern Node APIs.
+- **ES module (`import`) syntax** — the package is published with `"type": "module"`. Use `import { audit } from '@jackdog668/vibeaudit'` rather than `require()`. If your project uses CommonJS, wrap the call in a dynamic `import()`:
+
+```js
+// CommonJS interop
+const { audit } = await import('@jackdog668/vibeaudit');
+```
+
+<Note>
+  The programmatic API runs in the same Node.js process as your code. It does not spawn a child process or make network calls (unless you pass a GitHub repo as the target — in that case, it fetches file contents via the GitHub API using your `GITHUB_TOKEN` environment variable).
+</Note>

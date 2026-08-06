@@ -1,0 +1,74 @@
+---
+title: "Security Rules Overview: 102 Rules, 17 Categories"
+sidebarTitle: "Overview"
+description: "Vibe Audit runs 102 static analysis rules across 17 attack surface categories, plus software composition analysis. Every security finding includes a CWE ID and CVSS score."
+---
+
+Vibe Audit's 102 rules span 17 categories — from exposed secrets to AI prompt injection to WCAG accessibility. Every security finding comes tagged with a CWE ID, a CVSS v3.1 base score, and an OWASP Top 10 (2021) category, giving you an industry-standard risk picture that means something to security reviewers and compliance teams alike.
+
+## How rules are classified
+
+Vibe Audit uses three severity levels that control how findings affect your CI exit code.
+
+**Severity levels:**
+
+- **CRIT (critical)** — exits with code `1` by default; blocks CI pipelines. These findings represent exploitable vulnerabilities.
+- **WARN (warning)** — exits `0` unless you pass `--strict`; represents meaningful risk that should be addressed before production.
+- **INFO** — informational observations, always exit `0`.
+
+**Rule metadata by type:**
+
+- **Security rules** carry a CWE ID, a CVSS v3.1 base score, and an OWASP Top 10 (2021) category. These are the findings that matter to auditors and pen testers.
+- **Accessibility rules** carry a WCAG success criterion instead of a CWE — accessibility is a conformance concern, not a security weakness.
+- **Performance rules** are quality checks with no CWE or CVSS score. They catch patterns that cause real cost or scalability problems in production.
+
+## Rule categories
+
+| Category | Count | Focus |
+|---|---|---|
+| Secrets & Credentials | 10 | API keys, tokens, hardcoded passwords |
+| Auth & Authorization | 5 | Missing auth, IDOR, plaintext passwords |
+| Injection & Input | 13 | SQL, NoSQL, command, prototype pollution |
+| Server-Side Exploits | 3 | SSRF, unverified webhooks, insecure randomness |
+| Data Exposure | 4 | Overfetch, console leaks, source maps |
+| Transport & Config | 6 | Open DB rules, CSRF, rate limiting |
+| Client-Side Trust | 4 | Client auth, CORS, no pagination |
+| Bot & Auth Flow | 4 | Unsafe redirect, timing attacks |
+| Framework-Specific | 11 | Next.js, Supabase, Firebase, Vercel, Netlify |
+| AI & API Security | 5 | Prompt injection, payment amount, AI costs |
+| Data & Privacy | 5 | GraphQL auth, PII logging, encryption |
+| Session & Auth Hardening | 5 | OAuth state, session fixation, MFA bypass |
+| Expanded Coverage | 20 | XSS, clickjacking, regex DoS, race conditions |
+| Infrastructure | 3 | Docker, exposed ports, serverless |
+| Accessibility (WCAG) | 6 | Missing alt text, form labels, keyboard nav |
+| Scale / Performance | 3 | N+1 queries, sequential await, DB per-request |
+| Observability | 1 | Missing error monitoring |
+
+## Software composition analysis (SCA)
+
+Beyond the 102 static analysis rules, Vibe Audit runs `npm audit` to find known-vulnerable dependencies. Vulnerable packages are reported as `vulnerable-dependency` findings mapped to CWE-1035. To skip dependency scanning — for example, in an offline environment — pass `--skip-sca`:
+
+```bash
+npx @jackdog668/vibeaudit --skip-sca
+```
+
+## Run only what you need
+
+Use `--rules` to run a focused subset, `--exclude` to skip rules that don't apply to your stack, and `--list-rules` to see the full, always-current list of rule IDs:
+
+```bash
+# Run only the injection rules
+npx @jackdog668/vibeaudit --rules sql-injection,nosql-injection,command-injection
+
+# Skip accessibility and performance checks
+npx @jackdog668/vibeaudit --exclude a11y-img-no-alt,a11y-form-no-label,perf-n-plus-one
+
+# Print every rule ID and description
+npx @jackdog668/vibeaudit --list-rules
+```
+
+You can persist these preferences in `.vibe-audit.json` at your project root so every team member and CI run uses the same configuration automatically.
+
+<Tip>
+  Each rule page below documents what the rule catches, why it matters, and shows a vulnerable vs. fixed code example.
+</Tip>

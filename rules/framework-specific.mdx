@@ -1,0 +1,377 @@
+---
+title: "Framework Rules: Next.js, Supabase, Firebase, Vercel, Netlify"
+sidebarTitle: "Frameworks"
+description: "11 framework-specific rules for Next.js, Supabase, Firebase, Vercel, and Netlify. Catch Server Action exposure, missing RLS, service key leaks, and middleware bypasses."
+---
+
+AI tools often misuse framework APIs in ways that create critical security holes — Supabase service keys in client code, Firebase Admin SDK in the browser, Next.js Server Actions without auth. These mistakes are especially common because the AI has seen thousands of tutorials that demonstrate the APIs in isolation, without security context. These 11 rules catch the most common framework-specific mistakes before they reach production.
+
+## Next.js
+
+<Note>
+  Vibe Audit understands Next.js App Router context. Server files (route handlers, `'use server'` functions, files importing `'server-only'`) are exempt from client-exposure rules. A file importing React is **not** automatically treated as client-side — Vibe Audit defaults to server context unless `'use client'` is explicitly present.
+</Note>
+
+<Accordion title="nextjs-server-action-exposure">
+  **Severity:** 🔴 CRIT · **CVSS:** 8.6 · **CWE:** [CWE-306](https://cwe.mitre.org/data/definitions/306.html)
+
+  Detects Next.js Server Actions (functions marked `'use server'`) that perform sensitive operations — database writes, reads of private data, admin actions — without an authentication check. Server Actions are exposed as HTTP POST endpoints; any user can call them directly.
+
+  **Vulnerable:**
+  ```js
+  // ❌ Server Action with no auth — any user can delete any post
+  'use server';
+
+  export async function deletePost(postId) {
+    await db.post.delete({ where: { id: postId } });
+  }
+  ```
+
+  **Fixed:**
+  ```js
+  // ✅ Check session before performing the sensitive operation
+  'use server';
+  import { getServerSession } from "next-auth";
+  import { authOptions } from "@/lib/auth";
+
+  export async function deletePost(postId) {
+    const session = await getServerSession(authOptions);
+    if (!session?.user) throw new Error("Unauthorized");
+
+    // Also verify ownership
+    const post = await db.post.findFirst({
+      where: { id: postId, authorId: session.user.id },
+    });
+    if (!post) throw new Error("Not found");
+
+    await db.post.delete({ where: { id: postId } });
+  }
+  ```
+</Accordion>
+
+<Accordion title="nextjs-middleware-bypass">
+  **Severity:** 🔴 CRIT · **CVSS:** 7.5 · **CWE:** [CWE-863](https://cwe.mitre.org/data/definitions/863.html)
+
+  Detects `middleware.ts` / `middleware.js` files with matcher configurations that leave routes unprotected. A common mistake is a middleware that protects `/dashboard/:path*` but leaves `/api/dashboard/*` unmatched, so direct API calls bypass the auth layer entirely.
+
+  **Vulnerable:**
+  ```js
+  // ❌ Middleware only covers the UI routes — API routes are unprotected
+  export const config = {
+    matcher: ["/dashboard/:path*", "/settings/:path*"],
+  };
+  ```
+
+  **Fixed:**
+  ```js
+  // ✅ Cover both UI and API routes; use a negative lookahead to exclude
+  //    public assets and Next.js internals
+  export const config = {
+    matcher: [
+      "/((?!_next/static|_next/image|favicon.ico|public/).*)",
+    ],
+  };
+  ```
+</Accordion>
+
+<Accordion title="nextjs-api-route-no-method-check">
+  **Severity:** 🟡 WARN · **CVSS:** 4.3 · **CWE:** [CWE-749](https://cwe.mitre.org/data/definitions/749.html)
+
+  Flags Pages Router API routes (`pages/api/`) that respond to all HTTP methods without explicitly checking `req.method`. A route intended only for `POST` that also responds to `GET` may expose data or trigger side effects unintentionally.
+
+  **Vulnerable:**
+  ```js
+  // ❌ pages/api/users.js — responds to GET, POST, DELETE, etc.
+  export default async function handler(req, res) {
+    const users = await db.user.findMany();
+    res.json(users);
+  }
+  ```
+
+  **Fixed:**
+  ```js
+  // ✅ Explicitly allow only the intended methods
+  export default async function handler(req, res) {
+    if (req.method !== "GET") {
+      res.setHeader("Allow", "GET");
+      return res.status(405).json({ error: "Method not allowed" });
+    }
+    const users = await db.user.findMany();
+    res.json(users);
+  }
+  ```
+</Accordion>
+
+## Supabase
+
+<Warning>
+  `supabase-missing-rls` and `supabase-service-key-client` both carry CVSS 9.8. A `service_role` key in client code bypasses **ALL** Row Level Security policies — it is equivalent to handing every visitor your database administrator password. Rotate the key immediately if it has been exposed in a client bundle.
+</Warning>
+
+<Accordion title="supabase-missing-rls">
+  **Severity:** 🔴 CRIT · **CVSS:** 9.8 · **CWE:** [CWE-284](https://cwe.mitre.org/data/definitions/284.html)
+
+  Detects Supabase table creation calls (`supabase.from(...).insert`, schema migration files, or Supabase CLI config) where Row Level Security (RLS) is not enabled. Without RLS, every user of your anon key can read, write, and delete every row in the table.
+
+  **Vulnerable:**
+  ```sql
+  -- ❌ Table created with no RLS — publicly accessible via anon key
+  CREATE TABLE profiles (
+    id UUID PRIMARY KEY,
+    user_id UUID,
+    bio TEXT
+  );
+  -- RLS never enabled
+  ```
+
+  **Fixed:**
+  ```sql
+  -- ✅ Enable RLS and add policies that express your access rules
+  CREATE TABLE profiles (
+    id UUID PRIMARY KEY,
+    user_id UUID REFERENCES auth.users NOT NULL,
+    bio TEXT
+  );
+
+  ALTER TABLE profiles ENABLE ROW LEVEL SECURITY;
+
+  CREATE POLICY "Users can view their own profile"
+    ON profiles FOR SELECT
+    USING (auth.uid() = user_id);
+
+  CREATE POLICY "Users can update their own profile"
+    ON profiles FOR UPDATE
+    USING (auth.uid() = user_id);
+  ```
+</Accordion>
+
+<Accordion title="supabase-service-key-client">
+  **Severity:** 🔴 CRIT · **CVSS:** 9.8 · **CWE:** [CWE-798](https://cwe.mitre.org/data/definitions/798.html)
+
+  Detects the Supabase `service_role` key used in client-side code (files with `'use client'`, files in `components/`, or any file that ends up in the browser bundle). The service role key bypasses all RLS policies and grants unrestricted access to the database.
+
+  **Vulnerable:**
+  ```js
+  // ❌ 'use client' — service_role key shipped to the browser
+  'use client';
+  import { createClient } from "@supabase/supabase-js";
+
+  const supabase = createClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL,
+    process.env.NEXT_PUBLIC_SUPABASE_SERVICE_KEY // ← ships to everyone
+  );
+  ```
+
+  **Fixed:**
+  ```js
+  // ✅ Client uses the anon key; service_role stays on the server only
+  'use client';
+  import { createClient } from "@supabase/supabase-js";
+
+  // Anon key is safe to expose — RLS enforces access control
+  const supabase = createClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL,
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+  );
+
+  // Server-side admin operations use a separate server-only client:
+  // import { createClient } from "@supabase/supabase-js";
+  // const adminClient = createClient(url, process.env.SUPABASE_SERVICE_KEY);
+  ```
+</Accordion>
+
+<Accordion title="supabase-anon-key-abuse">
+  **Severity:** 🟡 WARN · **CVSS:** 5.3 · **CWE:** [CWE-269](https://cwe.mitre.org/data/definitions/269.html)
+
+  Flags server-side code that uses the anon key for operations that require elevated privileges — bulk deletes, schema changes, admin lookups, or bypassing RLS. These operations should use the `service_role` key in a server-only context, never the anon key.
+
+  **Vulnerable:**
+  ```js
+  // ❌ Using anon key in a server route that needs admin access
+  // The anon key is subject to RLS — this will silently return no rows
+  // or fail, depending on your policies
+  const { data } = await supabase
+    .from("users")
+    .select("*")
+    .eq("is_banned", true); // admin operation with anon key
+  ```
+
+  **Fixed:**
+  ```js
+  // ✅ Use a dedicated server-only admin client with the service_role key
+  import { createClient } from "@supabase/supabase-js";
+
+  const adminSupabase = createClient(
+    process.env.SUPABASE_URL,
+    process.env.SUPABASE_SERVICE_KEY  // server-only env var, no NEXT_PUBLIC_ prefix
+  );
+
+  const { data } = await adminSupabase
+    .from("users")
+    .select("*")
+    .eq("is_banned", true);
+  ```
+</Accordion>
+
+<Accordion title="supabase-public-bucket">
+  **Severity:** 🟡 WARN · **CVSS:** 5.3 · **CWE:** [CWE-284](https://cwe.mitre.org/data/definitions/284.html)
+
+  Detects Supabase Storage bucket creation with `public: true`. Public buckets make every file accessible by URL to anyone on the internet — no authentication required. This is appropriate for truly public assets (logos, marketing images) but dangerous for user uploads, documents, or anything with PII.
+
+  **Vulnerable:**
+  ```js
+  // ❌ All files in this bucket are publicly downloadable by URL
+  const { data } = await supabase.storage.createBucket("user-documents", {
+    public: true,
+  });
+  ```
+
+  **Fixed:**
+  ```js
+  // ✅ Private bucket + signed URLs for legitimate access
+  const { data } = await supabase.storage.createBucket("user-documents", {
+    public: false,
+  });
+
+  // Generate a time-limited signed URL when a user needs to access a file
+  const { data: signedUrl } = await supabase.storage
+    .from("user-documents")
+    .createSignedUrl(`${userId}/${filename}`, 3600); // 1-hour expiry
+  ```
+</Accordion>
+
+## Firebase
+
+<Accordion title="firebase-admin-client">
+  **Severity:** 🔴 CRIT · **CVSS:** 9.8 · **CWE:** [CWE-798](https://cwe.mitre.org/data/definitions/798.html)
+
+  Detects the Firebase Admin SDK (`firebase-admin`) imported in client-side code or files that end up in the browser bundle. The Admin SDK uses a service account private key that grants unrestricted read/write access to Firestore, Authentication, Storage, and all other Firebase services. Shipping it to the browser exposes your entire Firebase project.
+
+  **Vulnerable:**
+  ```js
+  // ❌ 'use client' — firebase-admin ships to the browser
+  'use client';
+  import admin from "firebase-admin";
+
+  admin.initializeApp({ credential: admin.credential.cert(serviceAccount) });
+  ```
+
+  **Fixed:**
+  ```js
+  // ✅ firebase-admin only in server files — never in client components
+  // lib/firebase-admin.js  (no 'use client' directive)
+  import admin from "firebase-admin";
+
+  if (!admin.apps.length) {
+    admin.initializeApp({
+      credential: admin.credential.cert({
+        projectId: process.env.FIREBASE_PROJECT_ID,
+        clientEmail: process.env.FIREBASE_CLIENT_EMAIL,
+        privateKey: process.env.FIREBASE_PRIVATE_KEY?.replace(/\\n/g, "\n"),
+      }),
+    });
+  }
+
+  export const db = admin.firestore();
+  export const auth = admin.auth();
+  ```
+</Accordion>
+
+## Vercel
+
+<Accordion title="vercel-env-leak">
+  **Severity:** 🔴 CRIT · **CVSS:** 7.5 · **CWE:** [CWE-200](https://cwe.mitre.org/data/definitions/200.html)
+
+  Detects server-only secrets exposed through the `NEXT_PUBLIC_` environment variable prefix in a Vercel/Next.js project. Any variable prefixed `NEXT_PUBLIC_` is statically inlined into the client bundle at build time and is visible to every visitor in DevTools → Sources.
+
+  **Vulnerable:**
+  ```bash
+  # ❌ Vercel environment variables — these become public
+  NEXT_PUBLIC_DATABASE_URL=postgresql://user:password@host/db
+  NEXT_PUBLIC_OPENAI_API_KEY=sk-proj-abc123...
+  NEXT_PUBLIC_STRIPE_SECRET_KEY=sk_live_xyz789...
+  ```
+
+  **Fixed:**
+  ```bash
+  # ✅ Server-only vars have no NEXT_PUBLIC_ prefix
+  DATABASE_URL=postgresql://user:password@host/db
+  OPENAI_API_KEY=sk-proj-abc123...
+  STRIPE_SECRET_KEY=sk_live_xyz789...
+
+  # Only truly public values get the prefix
+  NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY=pk_live_...
+  NEXT_PUBLIC_SUPABASE_URL=https://xxx.supabase.co
+  NEXT_PUBLIC_SUPABASE_ANON_KEY=eyJ...
+  ```
+</Accordion>
+
+## Netlify
+
+<Accordion title="netlify-redirect-open">
+  **Severity:** 🟡 WARN · **CVSS:** 5.3 · **CWE:** [CWE-601](https://cwe.mitre.org/data/definitions/601.html)
+
+  Detects open redirect or unrestricted proxy patterns in `netlify.toml` redirect rules — for example, a rule that forwards any arbitrary `url` query parameter to an external host. Attackers can use open redirects to send victims to malicious sites while appearing to link from your trusted domain.
+
+  **Vulnerable:**
+  ```toml
+  # ❌ netlify.toml — proxies any external URL the query string specifies
+  [[redirects]]
+    from = "/proxy"
+    to = ":url"
+    status = 200
+    force = true
+  ```
+
+  **Fixed:**
+  ```toml
+  # ✅ Only proxy specific, known external origins you control
+  [[redirects]]
+    from = "/api/*"
+    to = "https://api.yourdomain.com/:splat"
+    status = 200
+    force = true
+  ```
+</Accordion>
+
+## Deployment Config
+
+<Accordion title="deployment-config-insecure">
+  **Severity:** 🟡 WARN · **CVSS:** 4.3 · **CWE:** [CWE-16](https://cwe.mitre.org/data/definitions/16.html)
+
+  Scans deployment configuration files (`vercel.json`, `netlify.toml`, `next.config.js`, `render.yaml`, etc.) for insecure settings: disabled security headers, permissive CORS configurations, debug mode flags left enabled, or overly broad function permissions.
+
+  **Vulnerable:**
+  ```json
+  // ❌ vercel.json — security headers explicitly removed
+  {
+    "headers": [
+      {
+        "source": "/(.*)",
+        "headers": [
+          { "key": "X-Frame-Options", "value": "" },
+          { "key": "X-Content-Type-Options", "value": "" }
+        ]
+      }
+    ]
+  }
+  ```
+
+  **Fixed:**
+  ```json
+  // ✅ vercel.json — security headers explicitly set
+  {
+    "headers": [
+      {
+        "source": "/(.*)",
+        "headers": [
+          { "key": "X-Frame-Options", "value": "DENY" },
+          { "key": "X-Content-Type-Options", "value": "nosniff" },
+          { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" },
+          { "key": "Permissions-Policy", "value": "camera=(), microphone=(), geolocation=()" }
+        ]
+      }
+    ]
+  }
+  ```
+</Accordion>

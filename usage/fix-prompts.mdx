@@ -1,0 +1,73 @@
+---
+title: "AI Fix Prompts: Copy-Paste Security Fixes for Your AI Tool"
+sidebarTitle: "Fix Prompts"
+description: "Every finding ships with a copy-paste AI fix prompt. Use --fix to generate fixes for Claude Code, Cursor, Lovable, Replit, Firebase Studio, and more."
+---
+
+Every Vibe Audit finding comes with two things: a plain-English explanation of what the vulnerability is and why it matters, plus a ready-to-use copy-paste prompt you can drop directly into your AI coding tool. You don't need to translate security jargon like "CWE-798" or "CVSS 7.5" into instructions — Vibe Audit does that translation for you, producing prompts that tell your AI exactly what to search for, what to change, and which files to touch.
+
+## Getting fix prompts
+
+You can generate fix prompts in three ways depending on your workflow:
+
+```bash
+# Show prompts in terminal + save VIBE-AUDIT-FIXES.md
+npx @jackdog668/vibeaudit --fix
+
+# Only save the file (no terminal output)
+npx @jackdog668/vibeaudit --fix-file
+
+# Fix prompts embedded in markdown report
+npx @jackdog668/vibeaudit --format markdown > audit-report.md
+```
+
+`--fix` is best for interactive sessions: you see every finding and its prompt right in the terminal, and the `VIBE-AUDIT-FIXES.md` file is saved for reference. `--fix-file` is useful in automated scripts where you want to produce the fix file without cluttering the terminal output.
+
+## Supported AI coding platforms
+
+Fix prompts are tuned to the capabilities and constraints of each platform. For IDEs with full file system access, prompts include specific file paths and line numbers. For chat-based builders, prompts describe the pattern to look for rather than a precise file reference.
+
+| Platform | Type | Strengths |
+|----------|------|-----------|
+| Claude Code | Terminal IDE | Full file access, terminal, multi-file edits |
+| Firebase Studio | Cloud IDE | Full IDE, terminal, Firebase integration |
+| Cursor / Windsurf | Desktop IDE | Full file access, terminal, AI editing |
+| Replit | Cloud IDE | Full IDE, terminal, package management |
+| Google AI Studio | Chat | Code generation, prototyping |
+| Lovable | Chat builder | Component generation, backend functions |
+| Base44 | Chat builder | App builder, server functions |
+| Bolt / v0 | Chat builder | Component generation, deployment |
+| Canva Code | Design tool | Frontend/design focused |
+
+## What a fix prompt looks like
+
+Here is the fix prompt Vibe Audit generates for an `exposed-secrets` finding — one of the most common issues in AI-generated codebases:
+
+```text
+SECURITY FIX: I have API keys/tokens hardcoded in my source code.
+Find every instance of hardcoded API keys, tokens, and secrets in
+my codebase. For each one:
+
+(1) Create an environment variable in .env with the value.
+(2) Replace the hardcoded value with process.env.VARIABLE_NAME
+    (or import.meta.env.VITE_VARIABLE_NAME for Vite).
+(3) Make sure .env is in .gitignore.
+(4) If this is a server-side secret, do NOT use a client-side prefix
+    like VITE_ or NEXT_PUBLIC_.
+
+Show me every file you changed.
+
+Platform notes — Lovable/Base44: manage env vars in the platform
+settings panel, not in code. Replit: use the Secrets tab. Canva Code:
+secrets should never be in frontend code — use a backend proxy.
+```
+
+Each prompt is structured the same way: it names the problem, lists exact steps to fix it, gives a code example where applicable, and ends with platform-specific notes so the advice stays relevant regardless of which tool you use.
+
+<Tip>
+  For IDEs with full file access — Claude Code, Cursor, and Firebase Studio — Vibe Audit tailors the prompt to include specific file paths and line numbers from your actual scan results, so your AI tool can jump straight to the affected code.
+</Tip>
+
+<Note>
+  Fix prompts are generated for **security findings** only. Accessibility (WCAG) and scale/performance findings include plain-English explanations but are not AI-prompted by default, since they typically require design judgment rather than a targeted code change.
+</Note>

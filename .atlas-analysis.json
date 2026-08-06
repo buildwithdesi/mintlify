@@ -1,0 +1,94 @@
+{
+  "projectType": "cli-tool",
+  "projectName": "Vibe Audit",
+  "projectDescription": "A zero-config security scanner that finds the vulnerabilities AI coding tools leave behind — exposed secrets, missing auth, injection flaws, and more — in seconds.",
+  "theme": "luma",
+  "primaryColor": "#7932f7",
+  "lightColor": "#42f779",
+  "darkColor": "#0d0d10",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "quickstart",
+              "installation"
+            ]
+          },
+          {
+            "group": "Using Vibe Audit",
+            "pages": [
+              "usage/cli-reference",
+              "usage/output-formats",
+              "usage/fix-prompts",
+              "usage/ci-integration"
+            ]
+          },
+          {
+            "group": "Configuration",
+            "pages": [
+              "configuration/config-file",
+              "configuration/suppressing-findings",
+              "configuration/github-scanning"
+            ]
+          },
+          {
+            "group": "Security Rules",
+            "pages": [
+              "rules/overview",
+              "rules/secrets-credentials",
+              "rules/auth-authorization",
+              "rules/injection-input",
+              "rules/framework-specific",
+              "rules/ai-api-security",
+              "rules/infrastructure",
+              "rules/accessibility-performance"
+            ]
+          },
+          {
+            "group": "Programmatic API",
+            "pages": [
+              "api/overview",
+              "api/audit-function"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "102 security rules across 17 attack surfaces",
+    "Zero-config — scan any project with a single npx command",
+    "AST-powered analysis for accurate, low-noise results",
+    "CWE IDs, CVSS v3.1 scores, and OWASP Top 10 mapping on every finding",
+    "Copy-paste fix prompts compatible with Claude Code, Cursor, Lovable, Replit, and more",
+    "Interactive HTML reports with A–F security grade and OWASP coverage grid",
+    "GitHub remote scanning — no clone required",
+    "Software composition analysis (SCA) via npm audit",
+    "Deep scan mode to detect secrets in git history",
+    "Framework-specific rules for Next.js, Supabase, Firebase, Vercel, and Netlify",
+    "AI-specific rules: prompt injection, cost exposure, untrusted LLM output",
+    "Accessibility (WCAG) and performance/scale checks",
+    "CI/CD integration with strict mode and JSON output"
+  ],
+  "publicApiSurface": [
+    "npx @jackdog668/vibeaudit [target] [options]",
+    "vibeaudit --format <terminal|json|markdown|html>",
+    "vibeaudit --strict",
+    "vibeaudit --deep",
+    "vibeaudit --fix",
+    "vibeaudit --fix-file",
+    "vibeaudit --skip-sca",
+    "vibeaudit --list-rules",
+    "vibeaudit --rules <id,id,...>",
+    "vibeaudit --exclude <id,id,...>",
+    "audit(targetDir, cliOptions) — programmatic JS API",
+    ".vibe-audit.json — project configuration file",
+    "// vibe-audit-ignore-next-line <rule-id> — inline suppression comment",
+    "// vibe-audit-ignore <rule-id> — inline suppression comment"
+  ]
+}

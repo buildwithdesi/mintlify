@@ -1,0 +1,106 @@
+---
+title: "Vibe Audit CLI Reference: All Commands and Flags"
+sidebarTitle: "CLI Reference"
+description: "Complete reference for the vibeaudit CLI. Covers the target argument, all flags (--format, --strict, --deep, --fix, --rules, --exclude), and exit codes."
+---
+
+The `vibeaudit` command (or `npx @jackdog668/vibeaudit`) scans your codebase and prints every security finding with a severity label, a CWE ID, and a CVSS v3.1 score so you know exactly what to fix and how urgent it is. It requires no configuration file to get started — just point it at a directory or a GitHub repo and it runs immediately.
+
+## Usage syntax
+
+```bash
+npx @jackdog668/vibeaudit [target] [options]
+```
+
+The `target` argument accepts a **local directory path** (e.g., `./my-app`) or a **GitHub repository** specified as `owner/repo` or a full URL (`https://github.com/owner/repo`). GitHub repos are scanned directly via the GitHub API — no clone required. If you omit `target`, Vibe Audit defaults to the current working directory.
+
+## Options
+
+<ParamField path="--format, -f" type="string" default="terminal">
+  Output format for the report. Accepted values: `terminal`, `json`, `markdown`, `html`. Use `terminal` for interactive local checks, `html` for shareable reports, `json` for CI pipelines, and `markdown` for PRs and documentation.
+</ParamField>
+
+<ParamField path="--rules, -r" type="string">
+  A comma-separated list of rule IDs to run. Only the specified rules execute — all others are skipped. Use `--list-rules` to see every available rule ID. Example: `--rules exposed-secrets,missing-auth`.
+</ParamField>
+
+<ParamField path="--exclude, -e" type="string">
+  A comma-separated list of rule IDs to skip. All other rules run as normal. Useful for suppressing known false positives on a per-run basis without modifying your `.vibe-audit.json` config. Example: `--exclude predictable-ids,hardcoded-ip`.
+</ParamField>
+
+<ParamField path="--strict, -s" type="boolean" default="false">
+  When set, Vibe Audit exits with code `1` on **warnings** in addition to criticals. Recommended for production CI pipelines where you want zero warnings to reach the main branch.
+</ParamField>
+
+<ParamField path="--deep" type="boolean" default="false">
+  Enables deep scanning mode, which also inspects **git history** for committed secrets. This catches keys that were hardcoded in a previous commit and later deleted — they remain exposed in the repo history until the history is rewritten.
+</ParamField>
+
+<ParamField path="--skip-sca" type="boolean" default="false">
+  Skips the software composition analysis (SCA) step, which runs `npm audit` to flag known-vulnerable dependencies. Use this to speed up CI if you run `npm audit` in a separate step.
+</ParamField>
+
+<ParamField path="--fix" type="boolean" default="false">
+  Prints copy-paste fix prompts for each finding in the terminal **and** saves them to `VIBE-AUDIT-FIXES.md` in the current directory. Drop the prompts directly into your AI coding tool to get targeted, file-aware fixes.
+</ParamField>
+
+<ParamField path="--fix-file" type="boolean" default="false">
+  Saves fix prompts to `VIBE-AUDIT-FIXES.md` only — no terminal output. Useful in automated scripts where you want to produce the fix file without cluttering terminal output.
+</ParamField>
+
+<ParamField path="--list-rules" type="boolean" default="false">
+  Prints every available rule ID, its severity, CWE ID, and description, then exits. Use this to discover rule IDs for use with `--rules` or `--exclude`.
+</ParamField>
+
+<ParamField path="--help, -h" type="boolean" default="false">
+  Displays the help text with all options and example commands, then exits.
+</ParamField>
+
+<ParamField path="--version, -v" type="boolean" default="false">
+  Prints the installed version of `@jackdog668/vibeaudit`, then exits.
+</ParamField>
+
+## Exit codes
+
+Vibe Audit returns a standard exit code so CI pipelines can automatically pass or fail based on findings.
+
+| Code | Meaning |
+|------|---------|
+| `0` | Clean scan — no critical findings. Warnings are allowed unless `--strict` is set. |
+| `1` | Critical findings were found, **or** warnings were found while running with `--strict`. |
+
+## Examples
+
+```bash
+# Scan current directory
+npx @jackdog668/vibeaudit
+
+# Scan a specific directory
+npx @jackdog668/vibeaudit ./my-app
+
+# Scan a GitHub repo (no clone needed)
+npx @jackdog668/vibeaudit owner/repo
+npx @jackdog668/vibeaudit https://github.com/owner/repo
+
+# Deep scan including git history
+npx @jackdog668/vibeaudit --deep
+
+# HTML report
+npx @jackdog668/vibeaudit --format html > audit-report.html
+
+# JSON output for CI
+npx @jackdog668/vibeaudit --format json --strict
+
+# Run only specific rules
+npx @jackdog668/vibeaudit --rules exposed-secrets,missing-auth
+
+# Skip specific rules
+npx @jackdog668/vibeaudit --exclude predictable-ids,hardcoded-ip
+
+# Get fix prompts
+npx @jackdog668/vibeaudit --fix
+```
+
+<Tip>
+  Install Vibe Audit globally with `npm install -g @jackdog668/vibeaudit` and call it as `vibeaudit` directly, without the `npx` prefix. Requires Node.js `>=18.19.0`.
+</Tip>

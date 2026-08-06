@@ -1,0 +1,418 @@
+---
+title: "Injection & Input Rules: SQL, NoSQL, Command Injection"
+sidebarTitle: "Injection"
+description: "13 rules covering SQL injection, NoSQL operator injection, command injection, path traversal, XXE, prototype pollution, unsafe deserialization, and template injection."
+---
+
+Injection vulnerabilities are among the most severe security flaws in existence — many carry CVSS scores of 9.8 (critical). They share a root cause: user-controlled input reaches a dangerous operation without proper sanitization or parameterization. Vibe Audit's 13 injection rules detect these patterns statically, before they ever reach production.
+
+<Warning>
+  `command-injection`, `unsafe-deserialization`, and `template-injection` all carry CVSS 9.8 — Remote Code Execution. Treat these as P0 issues and fix them before merging any pull request that introduces them.
+</Warning>
+
+## SQL & NoSQL Injection
+
+<Accordion title="sql-injection">
+  **Severity:** 🔴 CRIT · **CVSS:** 9.8 · **CWE:** [CWE-89](https://cwe.mitre.org/data/definitions/89.html)
+
+  Detects SQL queries built with string concatenation or template literal interpolation instead of parameterized queries or a query builder. A single unescaped quote in user input can let an attacker read your entire database, bypass authentication, or drop tables.
+
+  **Vulnerable:**
+  ```js
+  // ❌ User input interpolated directly into SQL
+  const results = await db.query(
+    `SELECT * FROM users WHERE email = '${req.body.email}'`
+  );
+  ```
+
+  **Fixed:**
+  ```js
+  // ✅ Parameterized query — user input never touches the SQL string
+  const results = await db.query(
+    "SELECT * FROM users WHERE email = $1",
+    [req.body.email]
+  );
+
+  // ✅ Or use an ORM that parameterizes automatically
+  const user = await prisma.user.findUnique({
+    where: { email: req.body.email },
+  });
+  ```
+</Accordion>
+
+<Accordion title="nosql-injection">
+  **Severity:** 🔴 CRIT · **CVSS:** 8.6 · **CWE:** [CWE-943](https://cwe.mitre.org/data/definitions/943.html)
+
+  Detects MongoDB query-operator injection, where an attacker sends a JSON object with `$gt`, `$ne`, `$where`, or other MongoDB operators instead of a plain value. This can bypass authentication or return all documents in a collection.
+
+  **Vulnerable:**
+  ```js
+  // ❌ req.body.email could be { $ne: null } — returns all users
+  const user = await User.findOne({ email: req.body.email });
+  ```
+
+  **Fixed:**
+  ```js
+  // ✅ Validate and coerce the type before using it in a query
+  import { z } from "zod";
+
+  const schema = z.object({ email: z.string().email() });
+  const { email } = schema.parse(req.body);           // throws if not a string
+  const user = await User.findOne({ email });
+  ```
+</Accordion>
+
+## Command & Code Execution
+
+<Accordion title="command-injection">
+  **Severity:** 🔴 CRIT · **CVSS:** 9.8 · **CWE:** [CWE-78](https://cwe.mitre.org/data/definitions/78.html)
+
+  Detects `exec()`, `execSync()`, `spawn()`, and `execFile()` calls where the command string is built using template interpolation or string concatenation with user-supplied input. An attacker can escape the intended command with `;`, `&&`, `|`, or `$()` to execute arbitrary OS commands — full Remote Code Execution.
+
+  **Vulnerable:**
+  ```js
+  // ❌ User controls part of the shell command — RCE
+  import { exec } from "child_process";
+
+  app.post("/convert", (req, res) => {
+    exec(`ffmpeg -i ${req.body.filename} output.mp4`, (err, stdout) => {
+      res.send(stdout);
+    });
+  });
+  ```
+
+  **Fixed:**
+  ```js
+  // ✅ Use execFile with an argument array — never interpolate user input
+  import { execFile } from "child_process";
+  import path from "path";
+
+  app.post("/convert", (req, res) => {
+    // Validate the filename is a safe basename with no path separators
+    const safe = path.basename(req.body.filename);
+    if (!/^[\w.-]+$/.test(safe)) return res.status(400).send("Invalid filename");
+
+    execFile("ffmpeg", ["-i", safe, "output.mp4"], (err, stdout) => {
+      res.send(stdout);
+    });
+  });
+  ```
+</Accordion>
+
+<Accordion title="eval-usage">
+  **Severity:** 🔴 CRIT · **CVSS:** 8.6 · **CWE:** [CWE-95](https://cwe.mitre.org/data/definitions/95.html)
+
+  Flags `eval()` and `new Function()` calls that receive dynamic arguments derived from user input. These execute arbitrary JavaScript in the current scope with full access to the environment.
+
+  **Vulnerable:**
+  ```js
+  // ❌ User input evaluated as JavaScript code
+  app.post("/calculate", (req, res) => {
+    const result = eval(req.body.expression);
+    res.json({ result });
+  });
+  ```
+
+  **Fixed:**
+  ```js
+  // ✅ Parse and evaluate the expression safely with a dedicated library
+  import { create, all } from "mathjs";
+  const math = create(all);
+
+  app.post("/calculate", (req, res) => {
+    try {
+      const result = math.evaluate(req.body.expression);
+      res.json({ result });
+    } catch {
+      res.status(400).json({ error: "Invalid expression" });
+    }
+  });
+  ```
+</Accordion>
+
+<Accordion title="unsafe-deserialization">
+  **Severity:** 🔴 CRIT · **CVSS:** 9.8 · **CWE:** [CWE-502](https://cwe.mitre.org/data/definitions/502.html)
+
+  Detects use of `unserialize()` (from `node-serialize` and similar packages) and `vm.runInNewContext()` / `vm.runInThisContext()` on untrusted input. Deserialization of attacker-controlled data can instantiate arbitrary objects and execute code during the deserialization process itself — RCE before any application logic runs.
+
+  **Vulnerable:**
+  ```js
+  // ❌ Deserializing user-supplied data — RCE vector
+  import { unserialize } from "node-serialize";
+
+  app.post("/load", (req, res) => {
+    const data = unserialize(req.body.payload); // dangerous
+    res.json(data);
+  });
+  ```
+
+  **Fixed:**
+  ```js
+  // ✅ Use JSON.parse for data exchange — no code execution possible
+  app.post("/load", (req, res) => {
+    try {
+      const data = JSON.parse(req.body.payload);
+      res.json(data);
+    } catch {
+      res.status(400).json({ error: "Invalid JSON" });
+    }
+  });
+  ```
+</Accordion>
+
+<Accordion title="template-injection">
+  **Severity:** 🔴 CRIT · **CVSS:** 9.8 · **CWE:** [CWE-1336](https://cwe.mitre.org/data/definitions/1336.html)
+
+  Detects template engines (Handlebars, Nunjucks, Pug, EJS, Mustache) being used to compile or render a template string that was itself built from user input. Server-Side Template Injection (SSTI) lets an attacker break out of the template sandbox and execute arbitrary code on the server.
+
+  **Vulnerable:**
+  ```js
+  // ❌ Compiling a template built from user input — SSTI/RCE
+  import Handlebars from "handlebars";
+
+  app.post("/email", (req, res) => {
+    const template = Handlebars.compile(req.body.template); // ← user controls the template
+    res.send(template({ name: "World" }));
+  });
+  ```
+
+  **Fixed:**
+  ```js
+  // ✅ Template is a static file you control; only data is dynamic
+  import Handlebars from "handlebars";
+  import fs from "fs";
+
+  const TEMPLATE = Handlebars.compile(fs.readFileSync("./templates/email.hbs", "utf8"));
+
+  app.post("/email", (req, res) => {
+    // Only data values come from user input — the template itself is static
+    res.send(TEMPLATE({ name: req.body.name }));
+  });
+  ```
+</Accordion>
+
+## Input Handling
+
+<Accordion title="no-input-validation">
+  **Severity:** 🔴 CRIT · **CVSS:** 8.6 · **CWE:** [CWE-20](https://cwe.mitre.org/data/definitions/20.html)
+
+  Flags user-supplied input that reaches sensitive operations (database queries, file system calls, network requests) without passing through a validation or sanitization step. Unvalidated input is the precondition for nearly every injection class.
+
+  **Vulnerable:**
+  ```js
+  // ❌ Raw request body values used directly in a DB operation
+  export async function POST(req) {
+    const body = await req.json();
+    await db.product.update({
+      where: { id: body.productId },
+      data: { price: body.price },
+    });
+  }
+  ```
+
+  **Fixed:**
+  ```js
+  // ✅ Parse and validate the shape and types before use
+  import { z } from "zod";
+
+  const schema = z.object({
+    productId: z.string().uuid(),
+    price: z.number().positive().max(999999),
+  });
+
+  export async function POST(req) {
+    const { productId, price } = schema.parse(await req.json());
+    await db.product.update({ where: { id: productId }, data: { price } });
+  }
+  ```
+</Accordion>
+
+<Accordion title="path-traversal">
+  **Severity:** 🔴 CRIT · **CVSS:** 8.6 · **CWE:** [CWE-22](https://cwe.mitre.org/data/definitions/22.html)
+
+  Detects file system operations (`fs.readFile`, `fs.readFileSync`, `fs.writeFile`, etc.) where the path argument incorporates user-supplied input. An attacker can pass `../../../../etc/passwd` or similar sequences to read (or write) arbitrary files on the server.
+
+  **Vulnerable:**
+  ```js
+  // ❌ Attacker can read any file: filename=../../etc/passwd
+  app.get("/files", (req, res) => {
+    const filePath = `./uploads/${req.query.filename}`;
+    res.sendFile(filePath);
+  });
+  ```
+
+  **Fixed:**
+  ```js
+  // ✅ Resolve the path and verify it's still inside the allowed directory
+  import path from "path";
+
+  const UPLOAD_DIR = path.resolve("./uploads");
+
+  app.get("/files", (req, res) => {
+    const requested = path.resolve(UPLOAD_DIR, req.query.filename);
+    if (!requested.startsWith(UPLOAD_DIR + path.sep)) {
+      return res.status(403).send("Forbidden");
+    }
+    res.sendFile(requested);
+  });
+  ```
+</Accordion>
+
+<Accordion title="mass-assignment">
+  **Severity:** 🔴 CRIT · **CVSS:** 8.1 · **CWE:** [CWE-915](https://cwe.mitre.org/data/definitions/915.html)
+
+  Detects the pattern of spreading or passing the raw request body directly into a database `create` or `update` call. An attacker can inject extra fields — such as `role`, `isAdmin`, or `balance` — that the application never intended the user to control.
+
+  **Vulnerable:**
+  ```js
+  // ❌ Entire request body written to DB — attacker sets role: "admin"
+  app.post("/users/update", async (req, res) => {
+    await db.user.update({
+      where: { id: req.user.id },
+      data: { ...req.body },       // mass assignment
+    });
+  });
+  ```
+
+  **Fixed:**
+  ```js
+  // ✅ Explicitly allowlist the fields the user is permitted to update
+  app.post("/users/update", async (req, res) => {
+    const { displayName, bio, avatarUrl } = req.body; // explicit allowlist
+    await db.user.update({
+      where: { id: req.user.id },
+      data: { displayName, bio, avatarUrl },
+    });
+  });
+  ```
+</Accordion>
+
+<Accordion title="unsafe-file-upload">
+  **Severity:** 🔴 CRIT · **CVSS:** 8.1 · **CWE:** [CWE-434](https://cwe.mitre.org/data/definitions/434.html)
+
+  Flags file upload endpoints that accept uploads without validating MIME type, file extension, or file size. An attacker can upload a `.js` or `.php` file that the server later executes, or flood storage with gigabyte-sized uploads.
+
+  **Vulnerable:**
+  ```js
+  // ❌ No type check, no size limit — any file accepted
+  app.post("/upload", upload.single("file"), async (req, res) => {
+    await saveFile(req.file.path, req.file.originalname);
+    res.json({ success: true });
+  });
+  ```
+
+  **Fixed:**
+  ```js
+  // ✅ Validate MIME type, extension, and size; store outside web root
+  const upload = multer({
+    limits: { fileSize: 5 * 1024 * 1024 }, // 5 MB max
+    fileFilter: (req, file, cb) => {
+      const allowed = ["image/jpeg", "image/png", "image/webp"];
+      cb(null, allowed.includes(file.mimetype));
+    },
+  });
+
+  app.post("/upload", upload.single("file"), async (req, res) => {
+    const ext = path.extname(req.file.originalname).toLowerCase();
+    if (![".jpg", ".jpeg", ".png", ".webp"].includes(ext)) {
+      return res.status(400).json({ error: "Invalid file type" });
+    }
+    const safeName = `${crypto.randomUUID()}${ext}`;
+    await saveToObjectStorage(req.file.buffer, safeName); // not web-accessible path
+    res.json({ success: true });
+  });
+  ```
+</Accordion>
+
+<Accordion title="prototype-pollution">
+  **Severity:** 🔴 CRIT · **CVSS:** 8.1 · **CWE:** [CWE-1321](https://cwe.mitre.org/data/definitions/1321.html)
+
+  Detects deep-merge operations applied to user-supplied objects. If user input contains `__proto__`, `constructor`, or `prototype` keys, a vulnerable merge function will write those properties onto `Object.prototype`, affecting every object in the Node.js process and potentially enabling privilege escalation or RCE.
+
+  **Vulnerable:**
+  ```js
+  // ❌ Deep merge with user input — attacker sends { "__proto__": { "isAdmin": true } }
+  import merge from "lodash.merge";
+
+  app.post("/settings", (req, res) => {
+    const config = {};
+    merge(config, req.body);    // pollutes Object.prototype
+    res.json(config);
+  });
+  ```
+
+  **Fixed:**
+  ```js
+  // ✅ Validate the schema first, or use a pollution-safe merge
+  import { z } from "zod";
+
+  const settingsSchema = z.object({
+    theme: z.enum(["light", "dark"]),
+    language: z.string().max(10),
+  });
+
+  app.post("/settings", (req, res) => {
+    const settings = settingsSchema.parse(req.body); // strips unknown keys
+    res.json(settings);
+  });
+  ```
+</Accordion>
+
+## Other Injection
+
+<Accordion title="xml-xxe">
+  **Severity:** 🔴 CRIT · **CVSS:** 8.6 · **CWE:** [CWE-611](https://cwe.mitre.org/data/definitions/611.html)
+
+  Detects XML parsing that may be vulnerable to XML External Entity (XXE) injection. An attacker can craft an XML document with an external entity declaration pointing to `/etc/passwd`, an internal network URL, or other sensitive resources, causing the parser to read and return that content.
+
+  **Vulnerable:**
+  ```js
+  // ❌ Default XML parsers often resolve external entities
+  import { parseString } from "xml2js";
+
+  app.post("/import", (req, res) => {
+    parseString(req.body.xml, (err, result) => {
+      res.json(result);
+    });
+  });
+  ```
+
+  **Fixed:**
+  ```js
+  // ✅ Disable external entity resolution explicitly
+  import { XMLParser } from "fast-xml-parser";
+
+  app.post("/import", (req, res) => {
+    const parser = new XMLParser({
+      allowBooleanAttributes: false,
+      processEntities: false,    // disables entity expansion
+    });
+    const result = parser.parse(req.body.xml);
+    res.json(result);
+  });
+  ```
+</Accordion>
+
+<Accordion title="ldap-injection">
+  **Severity:** 🔴 CRIT · **CVSS:** 8.6 · **CWE:** [CWE-90](https://cwe.mitre.org/data/definitions/90.html)
+
+  Flags LDAP queries where filter strings are assembled using string concatenation or template interpolation with user input. An attacker can inject LDAP filter syntax to bypass authentication, enumerate directory entries, or escalate privileges.
+
+  **Vulnerable:**
+  ```js
+  // ❌ User input injected into LDAP filter — authentication bypass possible
+  const filter = `(&(uid=${req.body.username})(password=${req.body.password}))`;
+  client.search("dc=example,dc=com", { filter }, callback);
+  ```
+
+  **Fixed:**
+  ```js
+  // ✅ Escape special characters before inserting into filter
+  import { escapeLDAPFilterValue } from "ldapjs";
+
+  const safeUser = escapeLDAPFilterValue(req.body.username);
+  const safePass = escapeLDAPFilterValue(req.body.password);
+  const filter = `(&(uid=${safeUser})(userPassword=${safePass}))`;
+  client.search("dc=example,dc=com", { filter }, callback);
+  ```
+</Accordion>

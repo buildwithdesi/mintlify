@@ -1,0 +1,100 @@
+---
+title: "Scan Any GitHub Repo with Vibe Audit — No Clone Needed"
+sidebarTitle: "GitHub Scanning"
+description: "Vibe Audit scans public GitHub repositories via the GitHub API — no git clone required. Pass an owner/repo slug or a full GitHub URL as the target."
+---
+
+Pass a GitHub repository as the target and Vibe Audit fetches and scans it using the GitHub API — no cloning, no local disk space, and no authentication needed for public repos. The full report is generated in memory exactly as it would be for a local scan.
+
+## Usage
+
+Vibe Audit accepts either the short `owner/repo` slug or a full GitHub URL:
+
+```bash
+# Short form
+npx @jackdog668/vibeaudit owner/repo
+
+# Full URL
+npx @jackdog668/vibeaudit https://github.com/owner/repo
+```
+
+## How it works
+
+<Steps>
+  <Step title="Fetch the file tree">
+    Vibe Audit calls the GitHub Git Trees API to get a complete recursive file listing in a single request — no directory-by-directory traversal needed.
+  </Step>
+  <Step title="Download files in memory">
+    Each scannable file is fetched individually via the raw content endpoint and processed in memory. Files larger than 2 MB are skipped automatically.
+  </Step>
+  <Step title="Apply the repo's own config">
+    If the repo contains a `.vibe-audit.json`, Vibe Audit fetches and applies it — respecting the project's own `ignore`, `exclude`, and `disableForPaths` settings just as a local scan would.
+  </Step>
+  <Step title="Run all rules and produce a report">
+    All 102 rules run against the fetched files and the results are formatted using the same output pipeline as a local scan. Every finding includes a CWE ID, CVSS score, OWASP mapping, and a copy-paste fix prompt.
+  </Step>
+</Steps>
+
+## Remote config
+
+<Note>
+  When scanning a remote repo, Vibe Audit fetches and applies the repo's own `.vibe-audit.json` automatically. You'll see a message in the output when a remote config is applied.
+</Note>
+
+## Rate limits
+
+GitHub's unauthenticated API allows **60 requests per hour** per IP address. For large repos or frequent scanning, set a `GITHUB_TOKEN` environment variable to raise the limit to **5,000 requests per hour**:
+
+```bash
+GITHUB_TOKEN=ghp_your_token npx @jackdog668/vibeaudit owner/repo
+```
+
+<Accordion title="How to create a GitHub personal access token">
+  1. Go to [github.com/settings/tokens](https://github.com/settings/tokens) and click **Generate new token (classic)**.
+  2. Give it a descriptive name (e.g. `vibe-audit`).
+  3. For scanning public repos, no scopes are required. For private repos, select the `repo` scope.
+  4. Copy the token and export it in your shell or add it to your CI environment variables.
+
+  ```bash
+  export GITHUB_TOKEN=ghp_your_token
+  ```
+</Accordion>
+
+<CodeGroup>
+
+```bash Shell export
+export GITHUB_TOKEN=ghp_your_token
+npx @jackdog668/vibeaudit owner/repo
+```
+
+```bash Inline (one-off)
+GITHUB_TOKEN=ghp_your_token npx @jackdog668/vibeaudit owner/repo
+```
+
+```yaml GitHub Actions
+- name: Security Audit
+  env:
+    GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+  run: npx @jackdog668/vibeaudit owner/repo --format json --strict
+```
+
+</CodeGroup>
+
+## Deep scan on remote repos
+
+The `--deep` flag scans git history for committed secrets in addition to the current file tree. On remote repos, git history scanning requires the repository to be cloned locally first — the GitHub API does not expose the full commit history in a way that supports this check.
+
+To run the most thorough scan possible on a remote repo, clone it first and then run Vibe Audit locally:
+
+```bash
+git clone --depth 50 https://github.com/owner/repo
+npx @jackdog668/vibeaudit ./repo --deep
+```
+
+<Warning>
+  `--deep` with a shallow clone (`--depth 1`) only checks the commits included in that clone. Use a larger depth or omit `--depth` to scan more history.
+</Warning>
+
+<Tip>
+  Remote scanning is ideal for auditing open-source dependencies, reviewing a PR branch before merging, or running a quick audit on any public repo without leaving your terminal.
+</Tip>
