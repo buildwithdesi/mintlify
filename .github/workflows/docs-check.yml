@@ -1,0 +1,26 @@
+name: Docs check
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  check:
+    name: Validate config and links
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Validate docs.json is parseable
+        run: node -e "JSON.parse(require('fs').readFileSync('docs.json','utf8'))"
+
+      - name: Install Mintlify CLI
+        run: npm i -g mint
+
+      - name: Check for broken links
+        run: mint broken-links
