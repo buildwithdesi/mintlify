@@ -1,0 +1,13 @@
+# Mintlify CLI
+.mintlify/
+node_modules/
+*.log
+
+# Generator artifacts
+.atlas-analysis.json
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

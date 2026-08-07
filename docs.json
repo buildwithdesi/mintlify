@@ -6,7 +6,7 @@
     "light": "https://media.brand.dev/4f926309-4d56-44a9-a50e-6dffa3b94bbd.svg",
     "dark": "https://media.brand.dev/4f926309-4d56-44a9-a50e-6dffa3b94bbd.svg"
   },
-  "favicon": "https://media.brand.dev/037b91ee-4dad-4ddf-8b1e-001951d1404c.svg",
+  "favicon": "/favicon.svg",
   "colors": {
     "primary": "#7932f7",
     "light": "#42f779",
@@ -15,13 +15,23 @@
   "appearance": {
     "default": "dark"
   },
-  "font": {
-    "headings": {
+  "fonts": {
+    "heading": {
       "family": "Space Grotesk"
     },
     "body": {
       "family": "Space Grotesk"
     }
+  },
+  "contextual": {
+    "options": [
+      "copy",
+      "view",
+      "claude",
+      "chatgpt",
+      "cursor",
+      "mcp"
+    ]
   },
   "navbar": {
     "primary": {
