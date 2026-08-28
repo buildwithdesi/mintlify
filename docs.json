@@ -36,13 +36,15 @@
   "navbar": {
     "primary": {
       "type": "github",
-      "href": "https://github.com/buildwithdesi/vibeaudit"
+      "href": "https://github.com/buildwithdesi/mintlify"
     }
   },
   "navigation": {
-    "tabs": [
+    "products": [
       {
-        "tab": "Documentation",
+        "product": "Vibe Audit",
+        "description": "Zero-config security scanner for AI-generated JavaScript and TypeScript",
+        "icon": "shield",
         "groups": [
           {
             "group": "Get Started",
@@ -87,6 +89,40 @@
             "pages": [
               "api/overview",
               "api/audit-function"
+            ]
+          }
+        ]
+      },
+      {
+        "product": "Skills",
+        "description": "Public skills for creative pros who ship real apps with AI",
+        "icon": "wand-magic-sparkles",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "skills/overview",
+              "skills/install"
+            ]
+          },
+          {
+            "group": "Catalog",
+            "pages": [
+              "skills/skill-map"
+            ]
+          }
+        ]
+      },
+      {
+        "product": "Studio",
+        "description": "How this docs hub works and how to add the next product",
+        "icon": "flask",
+        "groups": [
+          {
+            "group": "This site",
+            "pages": [
+              "studio/overview",
+              "studio/add-a-product"
             ]
           }
         ]

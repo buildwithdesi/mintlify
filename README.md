@@ -1,23 +1,31 @@
-# Vibe Audit documentation
+# Digital Alchemy documentation
 
-Source for the [Vibe Audit](https://github.com/buildwithdesi/vibeaudit) documentation site, built on [Mintlify](https://mintlify.com) and published by Digital Alchemy.
+Source for the Digital Alchemy documentation hub, built on [Mintlify](https://mintlify.com). One site hosts docs for every product via a product switcher.
 
-Vibe Audit is a zero-config security scanner for AI-generated codebases. These docs cover the CLI, configuration, the 102 security rules, and the programmatic Node API.
+Current products:
+
+- **[Vibe Audit](https://github.com/buildwithdesi/vibeaudit)** — zero-config security scanner for AI-generated JavaScript and TypeScript (`@jackdog668/vibeaudit`)
+- **[Skills](https://github.com/buildwithdesi/skills)** — public agent skills, starting with `skill-map`
+- **Studio** — how this hub is structured and how to add the next product
 
 ## Repository layout
 
 | Path | Contents |
 | --- | --- |
-| `docs.json` | Site config — theme, colors, navigation, contextual AI actions |
-| `index.mdx` | Landing page |
-| `introduction.mdx`, `quickstart.mdx`, `installation.mdx` | Get Started group |
-| `usage/` | CLI reference, output formats, fix prompts, CI integration |
-| `configuration/` | Config file, suppressing findings, GitHub scanning |
-| `rules/` | Rule catalog — overview plus one page per category |
-| `api/` | Programmatic Node API |
+| `docs.json` | Site config — theme, colors, product switcher, navigation |
+| `index.mdx` | Site landing (Vibe Audit home) |
+| `introduction.mdx`, `quickstart.mdx`, `installation.mdx` | Vibe Audit — Get Started |
+| `usage/` | Vibe Audit — CLI, output formats, fix prompts, CI |
+| `configuration/` | Vibe Audit — config file, suppressing findings, GitHub scanning |
+| `rules/` | Vibe Audit — rule catalog |
+| `api/` | Vibe Audit — programmatic Node API |
+| `skills/` | Skills product |
+| `studio/` | Hub guide and "add a product" |
 | `AGENTS.md` | Instructions for AI tools editing these docs |
 
 Every page is MDX with YAML frontmatter. A page only appears in the sidebar if it is listed in the `navigation` block of `docs.json`.
+
+Keep Vibe Audit pages at these paths so live URLs (`/quickstart`, `/rules/overview`, and the rest) do not change. Put each new product in its own folder and register it under `navigation.products`. See [`studio/add-a-product.mdx`](./studio/add-a-product.mdx).
 
 ## Local development
 
@@ -33,7 +41,7 @@ From the repository root, where `docs.json` lives:
 mint dev
 ```
 
-The preview runs at `http://localhost:3000`.
+The preview runs at `http://localhost:3000`. Use the product switcher in the sidebar to move between Vibe Audit, Skills, and Studio.
 
 Before opening a pull request, check for dead cross-references:
 
@@ -53,11 +61,12 @@ Install Mintlify's documentation skill for Claude Code, Cursor, Windsurf, and ot
 npx skills add https://mintlify.com/docs
 ```
 
-It supplies component reference, writing standards, and workflow guidance. Project-specific conventions — terminology, style, what not to document — live in [`AGENTS.md`](./AGENTS.md).
+It supplies component reference, writing standards, and workflow guidance. Project-specific conventions — products, terminology, style, what not to document — live in [`AGENTS.md`](./AGENTS.md).
 
 ## Troubleshooting
 
 - **Dev server won't start** — run `mint update` to get the latest CLI.
 - **Page 404s locally** — confirm you are running `mint dev` from the folder containing `docs.json`.
-- **Page missing from the sidebar** — add it to the `navigation` block in `docs.json`.
+- **Page missing from the sidebar** — add it to the `navigation` block of `docs.json`.
+- **Product missing from the switcher** — add a `products[]` object with `product`, `description`, `icon`, and `groups`.
 - **Config change has no effect** — validate `docs.json` against its schema; unknown keys are rejected rather than ignored.

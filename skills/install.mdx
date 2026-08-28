@@ -1,0 +1,34 @@
+---
+title: "Install Digital Alchemy skills"
+sidebarTitle: "Install"
+description: "Clone the public skills repo and copy a skill folder into Claude Code, Cursor, Codex, or Gemini."
+---
+
+Copy the skill folder into your AI coding tool's skills directory. You do not need a package manager.
+
+<Steps>
+  <Step title="Clone the catalog">
+    ```bash
+    git clone https://github.com/buildwithdesi/skills
+    ```
+  </Step>
+  <Step title="Copy the skill you want">
+    Example for `skill-map` in Claude Code:
+
+    ```bash
+    cp -r skills/skill-map ~/.claude/skills/skill-map
+    ```
+
+    Use the same copy for other tools, pointing at their skills directory:
+
+    | Tool | Skills directory |
+    | --- | --- |
+    | Claude Code | `~/.claude/skills` |
+    | Cursor | `~/.cursor/skills` |
+    | Codex | `~/.agents/skills` |
+    | Gemini | `~/.gemini/config/skills` |
+  </Step>
+  <Step title="Configure and run">
+    Open the skill's `SKILL.md` and any config it names. For `skill-map`, edit `manifest.json` then run the generator. See [skill-map](/skills/skill-map).
+  </Step>
+</Steps>

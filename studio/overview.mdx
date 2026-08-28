@@ -1,0 +1,35 @@
+---
+title: "Digital Alchemy docs hub"
+sidebarTitle: "Overview"
+description: "This Mintlify repo hosts docs for every Digital Alchemy product from one site. Switch products in the sidebar."
+---
+
+This repository is the documentation hub for Digital Alchemy. One Mintlify site, one `docs.json`, and one product switcher in the sidebar.
+
+Use the product switcher (the control at the top of the sidebar) to move between doc sets. Each product has its own groups and pages.
+
+<CardGroup cols={2}>
+  <Card title="Vibe Audit" icon="shield" href="/introduction">
+    Zero-config security scanner for AI-generated JavaScript and TypeScript.
+  </Card>
+  <Card title="Skills" icon="wand-magic-sparkles" href="/skills/overview">
+    Public agent skills, starting with skill-map.
+  </Card>
+  <Card title="Add a product" icon="plus" href="/studio/add-a-product">
+    Duplicate a folder, list it in `docs.json`, and it shows up in the switcher.
+  </Card>
+</CardGroup>
+
+## What lives where
+
+| Folder | Product |
+| --- | --- |
+| Repo root (`introduction.mdx`, `usage/`, `rules/`, …) | **Vibe Audit** — existing URLs stay the same |
+| `skills/` | **Skills** |
+| `studio/` | **Studio** — this hub and how to extend it |
+
+Root-level Vibe Audit paths (`/quickstart`, `/rules/overview`, and so on) are unchanged so existing links keep working.
+
+## Editing rules
+
+Site-wide conventions live in [`AGENTS.md`](https://github.com/buildwithdesi/mintlify/blob/main/AGENTS.md). Product-specific terminology (for example Vibe Audit's finding / rule / CRIT vocabulary) applies only to that product's pages.

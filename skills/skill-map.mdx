@@ -1,0 +1,24 @@
+---
+title: "skill-map: living guides for your skill library"
+sidebarTitle: "skill-map"
+description: "Generate HTML guides and a CSV from your SKILL.md files so the map never drifts from the skills you actually run."
+---
+
+`skill-map` reads live from your `SKILL.md` files. It produces HTML guides plus a CSV covering wake words, which agents have each skill, how much you use it, what conflicts with what, a builder-personality profile, and an effectiveness grade per skill.
+
+## Make it yours
+
+Two files to edit before your first run:
+
+1. `skill-map/manifest.json` — set `output_dir` to where you want the HTML map, and replace the suites with your skill names grouped how you think. Suites are named buckets with an accent color.
+2. Run the generator:
+
+```bash
+python ~/.claude/skills/skill-map/generate.py
+```
+
+Then say **update the skill map** in your AI coding tool and it regenerates from the current `SKILL.md` files.
+
+## Install
+
+See [Install](/skills/install) for the copy path on Claude Code, Cursor, Codex, and Gemini.

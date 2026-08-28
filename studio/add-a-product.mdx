@@ -1,0 +1,62 @@
+---
+title: "Add another product to this hub"
+sidebarTitle: "Add a product"
+description: "Create a folder, write MDX pages, and register a product in docs.json so it appears in the sidebar switcher."
+---
+
+Each product is a folder of MDX pages plus one object in the `navigation.products` array in `docs.json`. Merging to `main` deploys the site automatically.
+
+<Steps>
+  <Step title="Create a folder">
+    Pick a short, lowercase slug. Example: `storefront/`.
+
+    Put every page for that product under that folder. Give each page `title`, `sidebarTitle`, and `description` frontmatter.
+  </Step>
+  <Step title="Write a first page">
+    Start with `your-product/overview.mdx`. Keep sentences in second person. Use US English. Put commands and paths in code formatting.
+
+    A page appears in the sidebar only after you list it in `docs.json`.
+  </Step>
+  <Step title="Register the product">
+    Add an object to `navigation.products` in `docs.json`. Use a unique `product` label, a short `description`, a Font Awesome `icon`, and `groups` that point at your new paths:
+
+    ```json
+    {
+      "product": "Storefront",
+      "description": "One-line description shown in the product switcher",
+      "icon": "store",
+      "groups": [
+        {
+          "group": "Get Started",
+          "pages": [
+            "storefront/overview"
+          ]
+        }
+      ]
+    }
+    ```
+
+    `docs.json` is schema-validated. Unknown keys are rejected. Check names against [the Mintlify schema](https://mintlify.com/docs.json) if a config change has no effect.
+  </Step>
+  <Step title="Preview and check links">
+    From the repository root:
+
+    ```bash
+    npx mint dev
+    ```
+
+    Open `http://localhost:3000`, switch to the new product, and click every new page. Then:
+
+    ```bash
+    npx mint broken-links
+    ```
+  </Step>
+</Steps>
+
+## Do not move Vibe Audit
+
+Leave Vibe Audit pages at their current paths. Moving them would break `/quickstart`, `/rules/overview`, and other live URLs.
+
+## What not to publish
+
+Do not add real secrets, private repository names, internal dashboards, or unreleased product details. Keep examples on public, shipped behavior.
