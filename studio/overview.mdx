@@ -15,8 +15,11 @@ Use the product switcher (the control at the top of the sidebar) to move between
   <Card title="Skills" icon="wand-magic-sparkles" href="/skills/overview">
     Public agent skills, starting with skill-map.
   </Card>
+  <Card title="Navigation" icon="sitemap" href="/studio/navigation">
+    Keep the sidebar honest: every page lives in `docs.json`.
+  </Card>
   <Card title="Add a product" icon="plus" href="/studio/add-a-product">
-    Duplicate a folder, list it in `docs.json`, and it shows up in the switcher.
+    Copy `_templates/product/`, list it in `docs.json`, and it shows up in the switcher.
   </Card>
 </CardGroup>
 
@@ -26,7 +29,8 @@ Use the product switcher (the control at the top of the sidebar) to move between
 | --- | --- |
 | Repo root (`introduction.mdx`, `usage/`, `rules/`, …) | **Vibe Audit** — existing URLs stay the same |
 | `skills/` | **Skills** |
-| `studio/` | **Studio** — this hub and how to extend it |
+| `studio/` | **Studio** — this hub, navigation rules, and how to extend it |
+| `_templates/product/` | Starter files for a new product (ignored by the live site) |
 
 Root-level Vibe Audit paths (`/quickstart`, `/rules/overview`, and so on) are unchanged so existing links keep working.
 

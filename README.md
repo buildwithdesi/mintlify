@@ -20,7 +20,9 @@ Current products:
 | `rules/` | Vibe Audit — rule catalog |
 | `api/` | Vibe Audit — programmatic Node API |
 | `skills/` | Skills product |
-| `studio/` | Hub guide and "add a product" |
+| `studio/` | Hub guide, navigation rules, and "add a product" |
+| `_templates/product/` | Starter files for a new product (not live pages) |
+| `scripts/check-navigation.mjs` | Fails if MDX is missing from `docs.json` |
 | `AGENTS.md` | Instructions for AI tools editing these docs |
 
 Every page is MDX with YAML frontmatter. A page only appears in the sidebar if it is listed in the `navigation` block of `docs.json`.
@@ -43,9 +45,10 @@ mint dev
 
 The preview runs at `http://localhost:3000`. Use the product switcher in the sidebar to move between Vibe Audit, Skills, and Studio.
 
-Before opening a pull request, check for dead cross-references:
+Before opening a pull request, confirm every page is in the sidebar and links resolve:
 
 ```bash
+node scripts/check-navigation.mjs
 mint broken-links
 ```
 
@@ -67,6 +70,6 @@ It supplies component reference, writing standards, and workflow guidance. Proje
 
 - **Dev server won't start** — run `mint update` to get the latest CLI.
 - **Page 404s locally** — confirm you are running `mint dev` from the folder containing `docs.json`.
-- **Page missing from the sidebar** — add it to the `navigation` block of `docs.json`.
+- **Page missing from the sidebar** — add it to the `navigation` block of `docs.json`. `node scripts/check-navigation.mjs` lists orphans.
 - **Product missing from the switcher** — add a `products[]` object with `product`, `description`, `icon`, and `groups`.
 - **Config change has no effect** — validate `docs.json` against its schema; unknown keys are rejected rather than ignored.

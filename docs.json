@@ -122,6 +122,7 @@
             "group": "This site",
             "pages": [
               "studio/overview",
+              "studio/navigation",
               "studio/add-a-product"
             ]
           }

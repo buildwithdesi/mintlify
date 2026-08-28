@@ -11,6 +11,7 @@
 - Pages are MDX files with YAML frontmatter
 - Configuration lives in `docs.json` — it is schema-validated and rejects unknown keys, so verify key names against `https://mintlify.com/docs.json` rather than guessing
 - A page appears in the sidebar only if it is listed in the `navigation` block of `docs.json`
+- Run `node scripts/check-navigation.mjs` after adding or moving MDX. It fails on pages missing from navigation, listed paths with no file, and duplicate paths. CI runs the same check.
 - Merging to the default branch deploys to production automatically
 - Use the Mintlify MCP server, `https://mcp.mintlify.com`, to edit content and settings via MCP
 - Use the Mintlify docs MCP server, `https://www.mintlify.com/docs/mcp`, to query information about using Mintlify via MCP
@@ -19,7 +20,7 @@
 
 - Keep **Vibe Audit** pages at their current root-relative paths (`introduction.mdx`, `usage/`, `rules/`, `api/`, `configuration/`). Do not nest them under `vibe-audit/` — that would change live URLs
 - Put each new product in its own folder (`skills/`, `studio/`, then `your-product/`)
-- To add a product: create the folder, write MDX pages, then add a `products[]` object in `docs.json`. See `studio/add-a-product.mdx`
+- To add a product: copy `_templates/product/` to a new folder, write MDX pages, then add a `products[]` object in `docs.json`. See `studio/add-a-product.mdx` and `studio/navigation.mdx`
 - Cross-product links use the page path (`/skills/overview`, `/quickstart`). Do not invent URL prefixes that are not file paths
 
 ## Terminology

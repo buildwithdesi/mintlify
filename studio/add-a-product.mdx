@@ -8,9 +8,13 @@ Each product is a folder of MDX pages plus one object in the `navigation.product
 
 <Steps>
   <Step title="Create a folder">
-    Pick a short, lowercase slug. Example: `storefront/`.
+    Pick a short, lowercase slug. Example: `storefront/`. Copy the starter files:
 
-    Put every page for that product under that folder. Give each page `title`, `sidebarTitle`, and `description` frontmatter.
+    ```bash
+    cp -r _templates/product storefront
+    ```
+
+    Put every page for that product under that folder. Give each page `title`, `sidebarTitle`, and `description` frontmatter. Paste the object in `_templates/product/docs.json.snippet` into `navigation.products` in `docs.json`, then replace `your-product` with your slug.
   </Step>
   <Step title="Write a first page">
     Start with `your-product/overview.mdx`. Keep sentences in second person. Use US English. Put commands and paths in code formatting.
@@ -48,8 +52,11 @@ Each product is a folder of MDX pages plus one object in the `navigation.product
     Open `http://localhost:3000`, switch to the new product, and click every new page. Then:
 
     ```bash
+    node scripts/check-navigation.mjs
     npx mint broken-links
     ```
+
+    CI runs both checks on every pull request. See [Navigation](/studio/navigation) for the full checklist.
   </Step>
 </Steps>
 

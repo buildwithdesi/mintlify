@@ -19,6 +19,9 @@ jobs:
       - name: Validate docs.json is parseable
         run: node -e "JSON.parse(require('fs').readFileSync('docs.json','utf8'))"
 
+      - name: Check every MDX page is in navigation
+        run: node scripts/check-navigation.mjs
+
       - name: Install Mintlify CLI
         run: npm i -g mint
 

@@ -1,0 +1,57 @@
+---
+title: "Keep navigation as the site map"
+sidebarTitle: "Navigation"
+description: "The sidebar and product switcher come only from docs.json. Use this checklist so new pages stay in the right product."
+---
+
+The website is organized in `docs.json`, not by folders alone. An `.mdx` file that is not listed under `navigation.products` does not appear in the sidebar.
+
+## Hierarchy
+
+Use this shape and do not mix levels:
+
+1. **Product** — one switcher entry (Vibe Audit, Skills, Studio, then the next product).
+2. **Group** — a sidebar heading inside that product (`Get Started`, `Catalog`).
+3. **Page** — a path that matches a file: `skills/overview` → `skills/overview.mdx`.
+
+A product contains `groups`. A group contains `pages`. Do not put `groups` and `tabs` as siblings of each other. Mixing child types fails schema validation.
+
+## Folder rules
+
+- One product, one folder: `skills/`, `studio/`, then `your-product/`.
+- Leave Vibe Audit at the repo root (`introduction.mdx`, `usage/`, `rules/`). Moving those files changes live URLs.
+- Name files to match the path you put in `docs.json`. `sidebarTitle` is what people see; the file path is the URL.
+- Put a page in only one product. Shared content is a link (`/skills/overview`), not a second copy.
+- Put unfinished MDX in `drafts/` or name it `*.draft.mdx`. Those files stay off the site.
+
+## Workflow
+
+<Steps>
+  <Step title="Write the page in the right folder">
+    Copy `_templates/product/` or add a file next to its siblings. Give it `title`, `sidebarTitle`, and `description`.
+  </Step>
+  <Step title="Register it in docs.json">
+    Add the path to that product's `groups[].pages` array. Order in the array is the order in the sidebar.
+  </Step>
+  <Step title="Check navigation">
+    From the repository root:
+
+    ```bash
+    node scripts/check-navigation.mjs
+    npx mint broken-links
+    ```
+
+    The first command fails if an MDX file is missing from `docs.json`, if a listed path has no file, or if the same path appears twice. CI runs the same check on every pull request.
+  </Step>
+  <Step title="Preview the switcher">
+    ```bash
+    npx mint dev
+    ```
+
+    Open `http://localhost:3000`, switch products, and click the new page.
+  </Step>
+</Steps>
+
+## Adding a whole product
+
+See [Add a product](/studio/add-a-product). Copy `_templates/product/` to a new folder, then add a `products[]` object in `docs.json`.
